@@ -214,42 +214,75 @@
             border-radius: 10px;
         }
 
-        .cargo-row {
+        .cargo-bundle-card {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1.5px solid var(--border);
+            border-radius: 10px;
+            position: relative;
+            box-sizing: border-box;
+            padding: 18px 10px 10px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .cargo-bundle-header {
+            position: absolute;
+            top: -11px;
+            left: 10px;
+            background: var(--panel);
+            font-size: 11px;
+            padding: 2px 8px;
+            color: var(--accent2);
+            font-weight: 800;
+            border-radius: 6px;
+            border: 1.5px solid var(--accent2);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+            letter-spacing: 0.5px;
+        }
+
+        .cargo-bundle-body {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .cargo-sub-row {
             display: grid;
             grid-template-columns: 1fr 1fr 1fr 1fr 80px;
             gap: 4px;
-            background: rgba(0, 0, 0, 0.3);
-            padding: 16px 10px 8px 8px;
-            border-radius: 8px;
-            border: 1px solid var(--border);
+            align-items: flex-end;
             position: relative;
-            box-sizing: border-box;
-            overflow: visible;
+            padding: 2px 0;
         }
 
-        .cargo-row input {
+        .cargo-sub-row.is-stacked-tier {
+            border-top: 1px dashed rgba(255, 255, 255, 0.15);
+            padding-top: 14px;
+            margin-top: 2px;
+        }
+
+        .sub-tier-tag {
+            position: absolute;
+            top: -2px;
+            left: 2px;
+            font-size: 9.5px;
+            font-weight: 800;
+            color: #10b981;
+            letter-spacing: 0.3px;
+        }
+
+        .cargo-sub-row input {
             width: 100% !important;
             font-size: 12px !important;
             padding: 5px 4px !important;
             box-sizing: border-box !important;
         }
 
-        .cargo-row label {
+        .cargo-sub-row label {
             font-size: 9px !important;
             margin-bottom: 2px !important;
-        }
-
-        .cargo-row-header {
-            position: absolute;
-            top: -8px;
-            left: 8px;
-            background: var(--panel);
-            font-size: 10px;
-            padding: 0 4px;
-            color: var(--accent2);
-            font-weight: bold;
-            border-radius: 4px;
-            border: 1px solid var(--border);
         }
 
         .cargo-actions {
@@ -1111,14 +1144,21 @@
                     <!-- JS fills this -->
                 </div>
 
-                <div class="grid-inputs" style="grid-template-columns: 1fr 1fr; margin-bottom: 12px; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 8px; border: 1px solid var(--border);">
+                <div class="grid-inputs"
+                    style="grid-template-columns: 1fr 1fr; margin-bottom: 12px; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 8px; border: 1px solid var(--border);">
                     <div class="input-field">
-                        <label style="font-size: 11px; font-weight: 700; color: var(--accent2); letter-spacing: 0.5px;">📐 40FR BED (m)</label>
-                        <input type="number" id="frBedH" step="0.01" value="0.7" oninput="uiUpdate()" style="margin-top:4px;" />
+                        <label
+                            style="font-size: 11px; font-weight: 700; color: var(--accent2); letter-spacing: 0.5px;">📐
+                            40FR BED (m)</label>
+                        <input type="number" id="frBedH" step="0.01" value="0.7" oninput="uiUpdate()"
+                            style="margin-top:4px;" />
                     </div>
                     <div class="input-field">
-                        <label style="font-size: 11px; font-weight: 700; color: var(--accent2); letter-spacing: 0.5px;">📦 SLOT H (m)</label>
-                        <input type="number" id="slotH" step="0.01" value="2.89" oninput="uiUpdate()" style="margin-top:4px;" />
+                        <label
+                            style="font-size: 11px; font-weight: 700; color: var(--accent2); letter-spacing: 0.5px;">📦
+                            SLOT H (m)</label>
+                        <input type="number" id="slotH" step="0.01" value="2.89" oninput="uiUpdate()"
+                            style="margin-top:4px;" />
                     </div>
                 </div>
                 <div
@@ -1724,6 +1764,7 @@
         }
 
         loadSystem();
+        recalculateCargoLabels();
         renderCargoRows();
 
         // Sync UI inputs with loaded state
@@ -2024,9 +2065,20 @@
                     });
                 }
 
-                // Commit to data immediately
-                cargosData[dragObjIdx].x = tgtX;
-                cargosData[dragObjIdx].z = tgtZ;
+                // Commit to data immediately (Synchronized Bundle Movement)
+                const curCargo3D = cargosData[dragObjIdx];
+                if (curCargo3D) {
+                    const bundleId = curCargo3D.bundleId || curCargo3D.id;
+                    const deltaX = tgtX - curCargo3D.x;
+                    const deltaZ = tgtZ - curCargo3D.z;
+
+                    cargosData.forEach(item => {
+                        if ((item.bundleId || item.id) === bundleId) {
+                            item.x += deltaX;
+                            item.z += deltaZ;
+                        }
+                    });
+                }
 
                 // Trigger full UI + layout + 3D update
                 uiUpdate();
@@ -2065,13 +2117,58 @@
         }
 
         /* ──────── LOGIC ──────── */
+        const STACK_PALETTE = ['#f59e0b', '#10b981', '#06b6d4', '#8b5cf6', '#ec4899', '#f97316', '#14b8a6', '#3b82f6', '#eab308', '#ef4444'];
+
+        function recalculateCargoLabels() {
+            if (!Array.isArray(cargosData)) cargosData = [];
+            let rootCounter = 1;
+            const bundleMap = {};
+
+            cargosData.forEach((c, idx) => {
+                if (!c.id) c.id = Date.now() + idx + Math.random();
+                if (!c.bundleId) {
+                    if (c.parentId) {
+                        const parent = cargosData.find(p => p.id === c.parentId);
+                        c.bundleId = parent ? (parent.bundleId || parent.id) : c.id;
+                    } else {
+                        c.bundleId = c.id;
+                    }
+                }
+            });
+
+            cargosData.forEach(c => {
+                if (!c.parentId || !cargosData.some(p => p.id === c.parentId)) {
+                    c.parentId = null;
+                    c.displayLabel = `${rootCounter}`;
+                    bundleMap[c.bundleId] = { rootLabel: `${rootCounter}`, nextSub: 1 };
+                    rootCounter++;
+                }
+            });
+
+            cargosData.forEach(c => {
+                if (c.parentId) {
+                    const bInfo = bundleMap[c.bundleId];
+                    if (bInfo) {
+                        c.displayLabel = `${bInfo.rootLabel}-${bInfo.nextSub}`;
+                        bInfo.nextSub++;
+                    } else {
+                        c.displayLabel = `${rootCounter}`;
+                        rootCounter++;
+                    }
+                }
+            });
+        }
+
         function addCargoRow(insertIdx) {
             const lastItem = cargosData[cargosData.length - 1];
             const base = lastItem ? { L: lastItem.L, W: lastItem.W, H: lastItem.H, wt: lastItem.wt, color: lastItem.color, x: lastItem.x, z: lastItem.z }
                 : { L: 5.0, W: 2.5, H: 2.8, wt: 18.0, color: '#92400e', x: 0, z: 0 };
 
+            const newId = Date.now() + Math.random();
             const newItem = {
-                id: Date.now() + Math.random(),
+                id: newId,
+                bundleId: newId,
+                parentId: null,
                 L: base.L, W: base.W, H: base.H, wt: base.wt,
                 color: base.color,
                 x: base.x + (state.orient === 'along' ? base.L : base.W) + 1.0,
@@ -2083,15 +2180,56 @@
             } else {
                 cargosData.splice(insertIdx + 1, 0, newItem);
             }
-            // Removed autoPlaceCargos() to preserve existing manual positions
+            recalculateCargoLabels();
+            renderCargoRows();
+            uiUpdate();
+        }
+
+        function duplicateCargoRow(idx) {
+            const parent = cargosData[idx];
+            if (!parent) return;
+
+            const randomColor = STACK_PALETTE[Math.floor(Math.random() * STACK_PALETTE.length)];
+            const targetBundleId = parent.bundleId || parent.id;
+
+            let insertAfterIdx = idx;
+            for (let i = idx + 1; i < cargosData.length; i++) {
+                if ((cargosData[i].bundleId || cargosData[i].id) === targetBundleId) {
+                    insertAfterIdx = i;
+                }
+            }
+
+            const newChild = {
+                id: Date.now() + Math.random(),
+                bundleId: targetBundleId,
+                parentId: parent.id,
+                L: parent.L,
+                W: parent.W,
+                H: parent.H,
+                wt: parent.wt,
+                color: randomColor,
+                x: parent.x,
+                z: parent.z
+            };
+
+            cargosData.splice(insertAfterIdx + 1, 0, newChild);
+            recalculateCargoLabels();
             renderCargoRows();
             uiUpdate();
         }
 
         function removeCargoRow(idx) {
             if (cargosData.length <= 1) return; // Leave at least one
-            cargosData.splice(idx, 1);
-            // Removed autoPlaceCargos() to preserve manual positions of remaining items
+            const removed = cargosData.splice(idx, 1)[0];
+            // Re-assign orphan children if any
+            if (removed) {
+                cargosData.forEach(c => {
+                    if (c.parentId === removed.id) {
+                        c.parentId = null;
+                    }
+                });
+            }
+            recalculateCargoLabels();
             renderCargoRows();
             uiUpdate();
         }
@@ -2102,25 +2240,59 @@
         }
 
         function renderCargoRows() {
+            recalculateCargoLabels();
             const cont = document.getElementById('cargo-list');
             if (!cont) return;
             cont.innerHTML = '';
+
+            const bundles = [];
+            const bundleMap = {};
+
             cargosData.forEach((c, i) => {
-                const div = document.createElement('div');
-                div.className = 'cargo-row';
-                div.innerHTML = `
-                    <div class="cargo-row-header">Cargo #${i + 1}</div>
-                    <div class="input-field"><label>L (m)</label><input type="number" step="0.1" value="${c.L}" oninput="updateRow(${i},'L',this.value)" /></div>
-                    <div class="input-field"><label>W (m)</label><input type="number" step="0.1" value="${c.W}" oninput="updateRow(${i},'W',this.value)" /></div>
-                    <div class="input-field"><label>H (m)</label><input type="number" step="0.1" value="${c.H}" oninput="updateRow(${i},'H',this.value)" /></div>
-                    <div class="input-field"><label>Wt (t)</label><input type="number" step="0.1" value="${c.wt}" oninput="updateRow(${i},'wt',this.value)" /></div>
-                    <div class="cargo-actions">
-                        <button class="btn-act" onclick="addCargoRow(${i})" title="Add Item Below">+</button>
-                        <button class="btn-act" onclick="removeCargoRow(${i})" title="Delete Item">-</button>
-                        <input type="color" class="row-color" value="${c.color || '#92400e'}" oninput="updateColor(${i}, this.value)" title="Change Color" />
+                const bId = c.bundleId || c.id;
+                if (!bundleMap[bId]) {
+                    bundleMap[bId] = [];
+                    bundles.push({ bundleId: bId, items: bundleMap[bId] });
+                }
+                bundleMap[bId].push({ cargo: c, globalIdx: i });
+            });
+
+            bundles.forEach(b => {
+                const rootItem = b.items[0].cargo;
+                const rootLabel = rootItem.displayLabel || '1';
+
+                const card = document.createElement('div');
+                card.className = 'cargo-bundle-card';
+
+                let subRowsHtml = '';
+                b.items.forEach((itemObj, subIdx) => {
+                    const c = itemObj.cargo;
+                    const i = itemObj.globalIdx;
+
+                    subRowsHtml += `
+                        <div class="cargo-sub-row ${subIdx > 0 ? 'is-stacked-tier' : ''}">
+                            ${subIdx > 0 ? `<div class="sub-tier-tag">Cargo #${c.displayLabel} (Stacked)</div>` : ''}
+                            <div class="input-field"><label>L (m)</label><input type="number" step="0.1" value="${c.L}" oninput="updateRow(${i},'L',this.value)" /></div>
+                            <div class="input-field"><label>W (m)</label><input type="number" step="0.1" value="${c.W}" oninput="updateRow(${i},'W',this.value)" /></div>
+                            <div class="input-field"><label>H (m)</label><input type="number" step="0.1" value="${c.H}" oninput="updateRow(${i},'H',this.value)" /></div>
+                            <div class="input-field"><label>Wt (t)</label><input type="number" step="0.1" value="${c.wt}" oninput="updateRow(${i},'wt',this.value)" /></div>
+                            <div class="cargo-actions">
+                                <button class="btn-act" onclick="addCargoRow(${i})" title="Add Item Below">+</button>
+                                <button class="btn-act" onclick="duplicateCargoRow(${i})" title="Stack / Duplicate Item (D)" style="background: rgba(16, 185, 129, 0.2); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.4); font-weight: bold;">D</button>
+                                <button class="btn-act" onclick="removeCargoRow(${i})" title="Delete Item">-</button>
+                                <input type="color" class="row-color" value="${c.color || '#92400e'}" oninput="updateColor(${i}, this.value)" title="Change Color" />
+                            </div>
+                        </div>
+                    `;
+                });
+
+                card.innerHTML = `
+                    <div class="cargo-bundle-header">Cargo #${rootLabel}</div>
+                    <div class="cargo-bundle-body">
+                        ${subRowsHtml}
                     </div>
                 `;
-                cont.appendChild(div);
+                cont.appendChild(card);
             });
         }
 
@@ -2147,6 +2319,7 @@
         }
 
         window.addCargoRow = addCargoRow;
+        window.duplicateCargoRow = duplicateCargoRow;
         window.removeCargoRow = removeCargoRow;
         window.updateColor = updateColor;
         window.updateRow = updateRow;
@@ -2336,6 +2509,7 @@
         }
 
         function getLayout() {
+            recalculateCargoLabels();
             const bbkColor = "#92400e";
 
             let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxH = 0;
@@ -2882,33 +3056,37 @@
             // Cargos Grouping
             const timberMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.8 });
             const allBounds = L.cargos.map(oc => { const oL = L.orient === "along" ? oc.L : oc.W; const oW = L.orient === "along" ? oc.W : oc.L; return { left: oc.x - oL / 2, right: oc.x + oL / 2, top: oc.z - oW / 2, bottom: oc.z + oW / 2, id: oc.id }; });
+
             L.cargos.forEach((c, idx) => {
                 const cL = L.orient === 'along' ? c.L : c.W;
                 const cW = L.orient === 'along' ? c.W : c.L;
 
-                // Render Timbers
-                if (state.isTimber) {
+                // Calculate Y stacking position for each cargo in its bundle
+                const bundleCargos = L.cargos.filter(item => (item.bundleId || item.id) === (c.bundleId || c.id));
+                const cargoIndexInBundle = bundleCargos.indexOf(c);
+                let yOffset = 0;
+                for (let bIdx = 0; bIdx < cargoIndexInBundle; bIdx++) {
+                    yOffset += bundleCargos[bIdx].H;
+                }
+
+                // Render Timbers (only for the bottom tier cargo in bundle)
+                if (state.isTimber && cargoIndexInBundle === 0) {
                     const tSpacing = 1.0;
                     const cargoLen = c.L;
                     const cargoWid = c.W;
 
-                    // Space them out along the LONG side (cargoLen)
                     const tCount = Math.max(2, Math.ceil(cargoLen / tSpacing) + 1);
-
-                    // Stretch them across the SHORT side (cargoWid)
                     const tLen = cargoWid * 1.1;
                     const tSize = 0.2;
 
                     for (let i = 0; i < tCount; i++) {
                         const offset = -cargoLen / 2 + (i / (tCount - 1)) * cargoLen;
                         if (L.orient === 'along') {
-                            // ALONG SIDE: Cargo length along X. Space along X. Stretch along Z.
                             const tGeo = new THREE.BoxGeometry(tSize, tSize, tLen);
                             const tMesh = new THREE.Mesh(tGeo, timberMat);
                             tMesh.position.set(c.x + offset, BASE_H + tSize / 2, c.z);
                             grp.add(tMesh);
                         } else {
-                            // ATHWART SHIP: Cargo length along Z. Space along Z. Stretch along X.
                             const tGeo = new THREE.BoxGeometry(tLen, tSize, tSize);
                             const tMesh = new THREE.Mesh(tGeo, timberMat);
                             tMesh.position.set(c.x, BASE_H + tSize / 2, c.z + offset);
@@ -2918,7 +3096,8 @@
                 }
 
                 const cGrp = new THREE.Group();
-                cGrp.position.set(c.x, BASE_H + timberH + c.H / 2, c.z);
+                const cargoCenterY = BASE_H + timberH + yOffset + c.H / 2;
+                cGrp.position.set(c.x, cargoCenterY, c.z);
                 cGrp.userData = { isCargoGrp: true, idx: idx, cD: c };
 
                 const cMat = new THREE.MeshStandardMaterial({
@@ -2932,7 +3111,7 @@
                 const cMesh = new THREE.Mesh(cGeo, cMat);
                 cMesh.scale.set(cL, c.H, cW);
                 cMesh.castShadow = true;
-                cMesh.userData = { isCargoMesh: true, parentGrp: cGrp }; // pointer for raycaster to find parent group easily
+                cMesh.userData = { isCargoMesh: true, parentGrp: cGrp };
                 cGrp.add(cMesh);
 
                 const cEdges = new THREE.LineSegments(
@@ -2953,11 +3132,7 @@
                 drawLiftingSimulation(L);
             }
 
-
-
             const labelCol = '#10b981';
-            const midY = BASE_H + 0.5;
-
             const totalBedH = state.isSandwich ? (2 * BASE_H) : BASE_H;
             const SLOT_H_ceil = state.slotH !== undefined ? state.slotH : 2.89;
             const totalCargoTopY = totalBedH + timberH + L.bbkArrH;
@@ -2967,38 +3142,55 @@
             L.cargos.forEach((c, idx) => {
                 const cL = L.orient === 'along' ? c.L : c.W;
                 const cW = L.orient === 'along' ? c.W : c.L;
-                const topY = BASE_H + timberH + c.H;
 
-                // Overhead clearance gap dimension (Keep only the value, remove the index)
-                const c_cargoTopY = BASE_H + c.H;
-                const c_gapY = slotCeiling - c_cargoTopY;
-                if (c_gapY > 0.05) {
-                    addGapLine(new THREE.Vector3(c.x, c_cargoTopY, c.z), new THREE.Vector3(c.x, slotCeiling, c.z));
-                    addLabel(`${c_gapY.toFixed(2)}m`, new THREE.Vector3(c.x + 0.15, c_cargoTopY + c_gapY / 2, c.z + 0.15), labelCol, 0.35);
+                const bundleCargos = L.cargos.filter(item => (item.bundleId || item.id) === (c.bundleId || c.id));
+                const cargoIndexInBundle = bundleCargos.indexOf(c);
+                let yOffset = 0;
+                for (let bIdx = 0; bIdx < cargoIndexInBundle; bIdx++) {
+                    yOffset += bundleCargos[bIdx].H;
+                }
+                const faceY = BASE_H + timberH + yOffset + c.H / 2;
+                const topY = BASE_H + timberH + yOffset + c.H;
+
+                // Overhead clearance gap dimension
+                const c_gapY = slotCeiling - topY;
+                if (c_gapY > 0.05 && cargoIndexInBundle === bundleCargos.length - 1) {
+                    addGapLine(new THREE.Vector3(c.x, topY, c.z), new THREE.Vector3(c.x, slotCeiling, c.z));
+                    addLabel(`${c_gapY.toFixed(2)}m`, new THREE.Vector3(c.x + 0.15, topY + c_gapY / 2, c.z + 0.15), labelCol, 0.35);
                 }
 
-                // --- Multi-line Surface Labels (Stamping) ---
+                // --- Multi-line Surface Labels (Stamping: 4 Distinct Faces, each 60% face area) ---
                 const surfCol = '#000000'; // Black text
-                const surfScale = 0.4;     // Base scale for the 2-line label
                 const specsTxt = `${c.L}x${c.W}x${c.H}m / ${c.wt}t`;
-                const labelFull = `${idx + 1}\n${specsTxt}`;
+                const labelFull = `${c.displayLabel || (idx + 1)}\n${specsTxt}`;
+
+                const faceH = c.H;
+                const heightLimit60 = faceH * 0.40;
+
+                // 1 & 2. FWD (+X) and AFT (-X) Faces (Face Width = cW)
+                const frontFaceW = cW;
+                const frontScale = Math.max(0.08, Math.min(0.60, heightLimit60, frontFaceW * 0.05));
+
+                // 3 & 4. STBD (+Z) and PORT (-Z) Faces (Face Width = cL)
+                const sideFaceW = cL;
+                const sideScale = Math.max(0.08, Math.min(0.60, heightLimit60, sideFaceW * 0.05));
 
                 // 1. FRONT (FWD) Face (+X)
-                addLabel(labelFull, new THREE.Vector3(c.x + cL / 2 + 0.01, BASE_H + timberH + c.H / 2, c.z), surfCol, surfScale * 0.8, true, new THREE.Euler(0, Math.PI / 2, 0));
+                addLabel(labelFull, new THREE.Vector3(c.x + cL / 2 + 0.01, faceY, c.z), surfCol, frontScale, true, new THREE.Euler(0, Math.PI / 2, 0));
 
-                // 3. BACK (AFT) Face (-X)
-                addLabel(labelFull, new THREE.Vector3(c.x - cL / 2 - 0.01, BASE_H + timberH + c.H / 2, c.z), surfCol, surfScale * 0.8, true, new THREE.Euler(0, -Math.PI / 2, 0));
+                // 2. BACK (AFT) Face (-X)
+                addLabel(labelFull, new THREE.Vector3(c.x - cL / 2 - 0.01, faceY, c.z), surfCol, frontScale, true, new THREE.Euler(0, -Math.PI / 2, 0));
 
-                // 4. STBD (SB) SIDE (+Z)
-                addLabel(labelFull, new THREE.Vector3(c.x, BASE_H + timberH + c.H / 2, c.z + cW / 2 + 0.01), surfCol, surfScale, true, new THREE.Euler(0, 0, 0));
+                // 3. STBD (SB) SIDE (+Z)
+                addLabel(labelFull, new THREE.Vector3(c.x, faceY, c.z + cW / 2 + 0.01), surfCol, sideScale, true, new THREE.Euler(0, 0, 0));
 
-                // 5. PORT (PS) SIDE (-Z)
-                addLabel(labelFull, new THREE.Vector3(c.x, BASE_H + timberH + c.H / 2, c.z - cW / 2 - 0.01), surfCol, surfScale, true, new THREE.Euler(0, Math.PI, 0));
+                // 4. PORT (PS) SIDE (-Z)
+                addLabel(labelFull, new THREE.Vector3(c.x, faceY, c.z - cW / 2 - 0.01), surfCol, sideScale, true, new THREE.Euler(0, Math.PI, 0));
 
                 // Smart Visibility-based distances (Centered on min cargo face)
                 const myB = allBounds[idx];
                 const myVol = c.L * c.W * c.H;
-                const faceY = BASE_H + c.H / 2; // Vertical Center of the face
+                // faceY already declared above (stacking-aware)
                 const redCol = '#ef4444';
                 const frLeft = -L.totalLen / 2; const frRight = L.totalLen / 2;
                 const frTop = -L.totalWid / 2; const frBottom = L.totalWid / 2;
@@ -3377,17 +3569,25 @@
                 ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
                 ctx.fillStyle = color;
 
-                // 1. Draw Circled Number (Top Line) - Reduced to 70%
+                // 1. Draw Circled Number (Top Line) - Dynamic circle & font scaling to fit inside circle
+                const strLen = numStr.length;
+                let numFontSize = 147;
+                let circleR = 100;
+
+                if (strLen > 2) {
+                    numFontSize = Math.floor(147 * (2.2 / strLen));
+                    circleR = Math.min(140, Math.floor(100 * (1 + (strLen - 2) * 0.22)));
+                }
+
                 const cY = 150;
-                const r = 100; // Smaller circle for smaller number
                 ctx.lineWidth = 18;
                 ctx.strokeStyle = color;
                 ctx.beginPath();
-                ctx.arc(512, cY, r, 0, Math.PI * 2);
+                ctx.arc(512, cY, circleR, 0, Math.PI * 2);
                 ctx.stroke();
 
-                ctx.font = 'bold 147px Outfit, sans-serif'; // 210 * 0.7
-                ctx.fillText(numStr, 512, cY + 12);
+                ctx.font = `bold ${numFontSize}px Outfit, sans-serif`;
+                ctx.fillText(numStr, 512, cY + Math.round(numFontSize * 0.08));
 
                 // 2. Draw Specs (Bottom Line) - Increased by 30%
                 ctx.font = 'bold 91px Outfit, sans-serif'; // 70 * 1.3
@@ -3433,7 +3633,9 @@
             const targetVisualWid = Math.max(LInfo.totalWid, LInfo.bbkArrW + 2);
             const baseScale = Math.min((H - PAD * 2) / targetVisualLen, (W - PAD * 2) / targetVisualWid, 400);
             const scale = (forcePad !== null) ? baseScale : baseScale * (state.zoom2D || 1.0);
-            return { scale, ox: W / 2, oy: H / 2 };
+            const panX = (forcePad !== null) ? 0 : (state.pan2D ? state.pan2D.x : 0);
+            const panY = (forcePad !== null) ? 0 : (state.pan2D ? state.pan2D.y : 0);
+            return { scale, ox: W / 2 + panX, oy: H / 2 + panY };
         }
 
         cv2.addEventListener('wheel', e => {
@@ -3446,14 +3648,29 @@
         }, { passive: false });
 
 
-        /* ──────── 2D DRAG & DROP ──────── */
+        /* ──────── 2D DRAG & DROP & PAN ──────── */
         let dragObj2DIdx = -1;
         let dragOffset2D = { x: 0, z: 0 };
         let isDragging2D = false;
+        let isPanning2D = false;
+        let panStart2D = { x: 0, y: 0 };
+        let panOffsetStart2D = { x: 0, y: 0 };
         let snapLines2D = [];
 
         cv2.addEventListener('pointerdown', e => {
             if (state.view !== '2d' && state.view !== 'split') return;
+
+            // Ctrl + Left Click or Middle Click for Panning 2D view
+            if (e.ctrlKey || e.button === 1) {
+                isPanning2D = true;
+                panStart2D = { x: e.clientX, y: e.clientY };
+                state.pan2D = state.pan2D || { x: 0, y: 0 };
+                panOffsetStart2D = { x: state.pan2D.x, y: state.pan2D.y };
+                cv2.style.cursor = 'grabbing';
+                e.preventDefault();
+                return;
+            }
+
             const rect = cv2.getBoundingClientRect();
             const LInfo = getLayout();
             const { scale, ox, oy } = get2DParams(rect.width, rect.height, LInfo);
@@ -3467,11 +3684,6 @@
                     const zOffset = (i - (LInfo.frCount - 1) / 2) * FR_SPEC.W;
                     const rx = ox - (FR_SPEC.L / 2) * scale;
                     const ry = oy + (zOffset - FR_SPEC.W / 2) * scale;
-                    // Note: Since the canvas is rotated in draw2D, we need to match that logic
-                    // In draw2D: translate(ox, oy), rotate(PI/2), translate(-ox, -oy)
-                    // The drawing coords (rx, ry) are after this rotation.
-                    // To hit test mx, my against rx, ry is complex if coordinates are rotated.
-                    // Let's use the world space target calculation instead.
                 }
 
                 const clickWorldX = (my - oy) / scale;
@@ -3541,6 +3753,16 @@
         });
 
         cv2.addEventListener('pointermove', e => {
+            if (isPanning2D) {
+                const dx = e.clientX - panStart2D.x;
+                const dy = e.clientY - panStart2D.y;
+                state.pan2D = state.pan2D || { x: 0, y: 0 };
+                state.pan2D.x = panOffsetStart2D.x + dx;
+                state.pan2D.y = panOffsetStart2D.y + dy;
+                uiUpdate();
+                return;
+            }
+
             if (!isDragging2D || dragObj2DIdx === -1) return;
             const rect = cv2.getBoundingClientRect();
             const LInfo = getLayout();
@@ -3610,13 +3832,30 @@
                 });
             }
 
-            cargosData[dragObj2DIdx].x = tgtX;
-            cargosData[dragObj2DIdx].z = tgtZ;
+            const curCargo2D = cargosData[dragObj2DIdx];
+            if (curCargo2D) {
+                const bundleId = curCargo2D.bundleId || curCargo2D.id;
+                const deltaX = tgtX - curCargo2D.x;
+                const deltaZ = tgtZ - curCargo2D.z;
+
+                cargosData.forEach(item => {
+                    if ((item.bundleId || item.id) === bundleId) {
+                        item.x += deltaX;
+                        item.z += deltaZ;
+                    }
+                });
+            }
 
             uiUpdate();
         });
 
         cv2.addEventListener('pointerup', e => {
+            if (isPanning2D) {
+                isPanning2D = false;
+                cv2.style.cursor = e.ctrlKey ? 'grab' : 'default';
+                uiUpdate();
+                return;
+            }
             if (isDragging2D) {
                 cv2.style.cursor = 'default';
                 isDragging2D = false;
@@ -3628,8 +3867,14 @@
 
 
         cv2.addEventListener('pointermove', e => {
-            if (isDragging2D) return; // handled above
+            if (isPanning2D || isDragging2D) return;
             if (state.view !== '2d' && state.view !== 'split') return;
+
+            if (e.ctrlKey) {
+                cv2.style.cursor = 'grab';
+                return;
+            }
+
             const rect = cv2.getBoundingClientRect();
             const LInfo = getLayout();
             const { scale, ox, oy } = get2DParams(rect.width, rect.height, LInfo);
@@ -3657,6 +3902,17 @@
                 }
             }
             cv2.style.cursor = hit ? 'grab' : 'default';
+        });
+
+        window.addEventListener('keydown', e => {
+            if (e.key === 'Control' && (state.view === '2d' || state.view === 'split') && !isDragging2D && !isPanning2D) {
+                cv2.style.cursor = 'grab';
+            }
+        });
+        window.addEventListener('keyup', e => {
+            if (e.key === 'Control' && (state.view === '2d' || state.view === 'split') && !isDragging2D && !isPanning2D) {
+                cv2.style.cursor = 'default';
+            }
         });
 
         function draw2D(L, forceW = null, forceH = null) {
@@ -3693,12 +3949,16 @@
                 ctx2.fillStyle = 'rgba(239, 68, 68, 0.15)'; ctx2.fillRect(rx, ry, FR_SPEC.L * scale, FR_SPEC.W * scale);
                 ctx2.strokeStyle = '#ef4444'; ctx2.lineWidth = 1.5; ctx2.strokeRect(rx, ry, FR_SPEC.L * scale, FR_SPEC.W * scale);
                 if (s.x === 0 && s.y === 0) {
+                    const zoom = forceW ? 1.0 : (state.zoom2D || 1.0);
+                    const frFontSize = Math.max(8, Math.min(80, Math.round(10 * zoom)));
+                    const labelOffset = Math.max(12, Math.round(15 * zoom));
+
                     ctx2.fillStyle = '#ffffff';
-                    ctx2.font = 'bold 10px Outfit'; ctx2.textBaseline = 'middle';
+                    ctx2.font = `bold ${frFontSize}px Outfit`; ctx2.textBaseline = 'middle';
 
                     // Top label (visually)
                     ctx2.save();
-                    ctx2.translate(rx - 15, ry + (FR_SPEC.W / 2) * scale);
+                    ctx2.translate(rx - labelOffset, ry + (FR_SPEC.W / 2) * scale);
                     ctx2.rotate(-Math.PI / 2);
                     ctx2.textAlign = 'center';
                     ctx2.textBaseline = 'bottom';
@@ -3707,7 +3967,7 @@
 
                     // Bottom label (visually)
                     ctx2.save();
-                    ctx2.translate(rx + FR_SPEC.L * scale + 15, ry + (FR_SPEC.W / 2) * scale);
+                    ctx2.translate(rx + FR_SPEC.L * scale + labelOffset, ry + (FR_SPEC.W / 2) * scale);
                     ctx2.rotate(-Math.PI / 2);
                     ctx2.textAlign = 'center';
                     ctx2.textBaseline = 'top';
@@ -3736,13 +3996,19 @@
                 const boxLength = isVisuallyHorizontal ? bh : bw;
                 let fontSize = Math.max(10, Math.round(boxHeight * 0.20));
 
-                if (bw > 15 && bh > 15) {
+                const bundleCargos2D = L.cargos.filter(item => (item.bundleId || item.id) === (c.bundleId || c.id));
+                const isTopInBundle = bundleCargos2D[bundleCargos2D.length - 1] === c;
+                const labelStr = c.displayLabel || `${idx + 1}`;
+
+                if (bw > 15 && bh > 15 && isTopInBundle) {
                     ctx2.save();
                     ctx2.translate(ox + c.x * scale, oy + c.z * scale);
                     ctx2.rotate(isVisuallyHorizontal ? -Math.PI / 2 : 0);
 
                     ctx2.font = `bold ${fontSize}px Outfit, sans-serif`;
-                    const txt = `[${idx + 1}] ${c.L}x${c.W}x${c.H}m ${c.wt}t`;
+                    const bundleLabels = bundleCargos2D.map(item => item.displayLabel || '').join('/');
+                    const stackInfoTxt = bundleCargos2D.length > 1 ? `[${bundleLabels}]` : `[${labelStr}]`;
+                    const txt = `${stackInfoTxt} ${c.L}x${c.W}x${c.H}m ${c.wt}t${bundleCargos2D.length > 1 ? ` (${bundleCargos2D.length}T)` : ''}`;
                     const txtWidth = ctx2.measureText(txt).width;
                     if (txtWidth > boxLength * 0.88) {
                         fontSize = Math.max(9, Math.floor(fontSize * ((boxLength * 0.88) / txtWidth)));
@@ -3864,12 +4130,12 @@
             }
 
             // 2D Direction Labels
-            ctx2.fillStyle = '#fbbf24'; ctx2.font = 'bold 18px Outfit';
+            const zoom2DVal = forceW ? 1.0 : (state.zoom2D || 1.0);
+            const dirFontSize = Math.max(10, Math.min(80, Math.round(18 * zoom2DVal)));
+            ctx2.fillStyle = '#fbbf24'; ctx2.font = `bold ${dirFontSize}px Outfit`;
             ctx2.textAlign = 'center'; ctx2.textBaseline = 'middle';
-            const hGap = 65;
-            const vEdgeY = oy - (L.totalWid / 2) * scale - 40;
-
-            const vGap = 210; // Increased 40FR Width gap to distance PS/SB further
+            const hGap = Math.max(45, Math.round(65 * zoom2DVal));
+            const vGap = Math.max(65, Math.round(100 * zoom2DVal));
 
             // FWD is Top visually
             ctx2.save();
@@ -3932,7 +4198,8 @@
             }
 
             ctx2.rotate(-Math.PI / 2);
-            ctx2.fillStyle = clr; ctx2.font = 'bold 12px JetBrains Mono';
+            const dimFontSize = Math.max(8, Math.min(48, Math.round(12 * (state.zoom2D || 1.0))));
+            ctx2.fillStyle = clr; ctx2.font = `bold ${dimFontSize}px 'JetBrains Mono', monospace`;
             ctx2.textAlign = 'center'; ctx2.textBaseline = 'middle';
             ctx2.shadowColor = 'rgba(0,0,0,0.8)'; ctx2.shadowBlur = 4;
             ctx2.fillText(`${val.toFixed(2)}m`, 0, 0);
