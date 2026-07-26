@@ -2526,7 +2526,14 @@
                     if (c.x + len / 2 > maxX) { maxX = c.x + len / 2; extZMaxX = c.z; }
                     if (c.z - wid / 2 < minZ) { minZ = c.z - wid / 2; extXMinZ = c.x; }
                     if (c.z + wid / 2 > maxZ) { maxZ = c.z + wid / 2; extXMaxZ = c.x; }
-                    maxH = Math.max(maxH, c.H);
+
+                    const bundleCargos = cargosData.filter(item => (item.bundleId || item.id) === (c.bundleId || c.id));
+                    const cargoIndexInBundle = bundleCargos.indexOf(c);
+                    let yOffset = 0;
+                    for (let bIdx = 0; bIdx < cargoIndexInBundle; bIdx++) {
+                        yOffset += bundleCargos[bIdx].H;
+                    }
+                    maxH = Math.max(maxH, yOffset + c.H);
                     totalWt += c.wt;
                 });
             }
@@ -2578,7 +2585,15 @@
                 const SLOT_H_calc = state.slotH !== undefined ? state.slotH : 2.89;
                 const timberH_calc = state.isTimber ? 0.2 : 0.0;
                 const totalBedH_calc = state.isSandwich ? (2 * FR_BED_H_calc) : FR_BED_H_calc;
-                const totalCargoTopY = totalBedH_calc + timberH_calc + c.H;
+
+                const bundleCargos = cargosData.filter(item => (item.bundleId || item.id) === (c.bundleId || c.id));
+                const cargoIndexInBundle = bundleCargos.indexOf(c);
+                let yOffset = 0;
+                for (let bIdx = 0; bIdx < cargoIndexInBundle; bIdx++) {
+                    yOffset += bundleCargos[bIdx].H;
+                }
+
+                const totalCargoTopY = totalBedH_calc + timberH_calc + yOffset + c.H;
                 const tiers = Math.max(1, Math.ceil(totalCargoTopY / SLOT_H_calc));
 
                 const minSz = Math.floor(c_minZ / FR_SPEC.W + (frCount - 1) / 2 + 0.5 + 0.001);
