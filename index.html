@@ -1133,6 +1133,20 @@
                     <div class="sec-line"></div>
                 </div>
 
+                <div style="margin-bottom: 12px; background: rgba(0,0,0,0.25); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;">
+                    <span style="font-size: 11px; font-weight: 700; color: var(--accent2); letter-spacing: 0.5px;">⚙️ FR CONTAINER TYPE</span>
+                    <div style="display: flex; gap: 14px; align-items: center;">
+                        <label style="display: flex; align-items: center; gap: 5px; cursor: pointer; font-size: 12px; font-weight: 700; color: var(--fg);">
+                            <input type="radio" id="frType40" name="frTypeMode" value="40" checked onchange="onFrTypeChange('40')" style="accent-color: var(--accent2); cursor: pointer;" />
+                            <span>40' FR</span>
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 5px; cursor: pointer; font-size: 12px; font-weight: 700; color: var(--fg);">
+                            <input type="radio" id="frType20" name="frTypeMode" value="20" onchange="onFrTypeChange('20')" style="accent-color: var(--accent2); cursor: pointer;" />
+                            <span>20' FR</span>
+                        </label>
+                    </div>
+                </div>
+
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 12px;">
                     <label style="color: var(--accent2); font-size: 14px; font-weight:700;">Items List</label>
                     <button class="btn-choice active" onclick="addCargoRow(-1)"
@@ -1147,9 +1161,9 @@
                 <div class="grid-inputs"
                     style="grid-template-columns: 1fr 1fr; margin-bottom: 12px; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 8px; border: 1px solid var(--border);">
                     <div class="input-field">
-                        <label
+                        <label id="lbl-fr-bed-h"
                             style="font-size: 11px; font-weight: 700; color: var(--accent2); letter-spacing: 0.5px;">📐
-                            40FR BED (m)</label>
+                            <span id="frBedHType">40</span>' FR BED (m)</label>
                         <input type="number" id="frBedH" step="0.01" value="0.7" oninput="uiUpdate()"
                             style="margin-top:4px;" />
                     </div>
@@ -1159,6 +1173,40 @@
                             SLOT H (m)</label>
                         <input type="number" id="slotH" step="0.01" value="2.89" oninput="uiUpdate()"
                             style="margin-top:4px;" />
+                    </div>
+                </div>
+                <div class="grid-inputs"
+                    style="grid-template-columns: 1fr; margin-bottom: 12px; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 8px; border: 1px solid var(--border);">
+                    <div class="input-field">
+                        <label
+                            style="font-size: 11px; font-weight: 700; color: var(--accent2); letter-spacing: 0.5px;">↔️
+                            FR BED GAP (m)</label>
+                        <input type="number" id="frGapInput" step="0.01" min="0" value="0" oninput="uiUpdate()"
+                            style="margin-top:4px;" />
+                        <div style="font-size:10px; color:var(--muted); margin-top:4px; line-height:1.4;">Gap between each <span class="fr-type-label">40</span>FR unit (default 0m, typical ~0.05m)</div>
+                    </div>
+                </div>
+                <div class="grid-inputs"
+                    style="grid-template-columns: 1fr 1fr; margin-bottom: 12px; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 8px; border: 1px solid var(--border);">
+                    <div class="input-field">
+                        <label
+                            style="font-size: 11px; font-weight: 700; color: var(--accent2); letter-spacing: 0.5px;">🎨
+                            FR BED COLOR</label>
+                        <div style="display:flex; align-items:center; gap:8px; margin-top:6px;">
+                            <input type="color" id="frColorPicker" value="#b91c1c" oninput="uiUpdate()"
+                                style="width:44px; height:32px; border:none; border-radius:6px; cursor:pointer; background:none; padding:0;" />
+                            <span id="frColorHex" style="font-size:11px; color:var(--muted); font-family:monospace;">#b91c1c</span>
+                        </div>
+                    </div>
+                    <div class="input-field">
+                        <label
+                            style="font-size: 11px; font-weight: 700; color: var(--accent2); letter-spacing: 0.5px;">✏️
+                            FR EDGE COLOR</label>
+                        <div style="display:flex; align-items:center; gap:8px; margin-top:6px;">
+                            <input type="color" id="frEdgeColorPicker" value="#ef4444" oninput="uiUpdate()"
+                                style="width:44px; height:32px; border:none; border-radius:6px; cursor:pointer; background:none; padding:0;" />
+                            <span id="frEdgeColorHex" style="font-size:11px; color:var(--muted); font-family:monospace;">#ef4444</span>
+                        </div>
                     </div>
                 </div>
                 <div
@@ -1310,7 +1358,7 @@
 
             <!-- FR SPEC EDITOR -->
             <div class="section">
-                <div class="sec-header"><span class="sec-title">40FR Unit Specifications</span>
+                <div class="sec-header"><span class="sec-title"><span class="fr-type-label">40</span>FR Unit Specifications</span>
                     <div class="sec-line"></div>
                 </div>
                 <div class="grid-inputs" style="grid-template-columns: 1fr 1fr 1fr 1.2fr;">
@@ -1546,6 +1594,24 @@
                             id="s-orient">?</span></div>
                     <div class="data-row"><span class="data-lbl">Units Required</span><span class="data-val"
                             id="s-fr">?</span></div>
+                    <div class="data-row" id="s-wid-row"
+                        style="flex-direction:column; gap:4px; padding:8px 0 4px 0; border-top:1px solid rgba(255,255,255,0.06); margin-top:4px;">
+                        <span style="font-size:10px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:1px;">TOTAL FR WIDTH</span>
+                        <div style="display:flex; flex-direction:column; gap:3px; background:rgba(0,0,0,0.3); padding:8px; border-radius:8px; border:1px solid rgba(99,102,241,0.25); margin-top:2px;">
+                            <div style="display:flex; justify-content:space-between; font-size:12px;">
+                                <span style="color:var(--muted);">FR Width (×N)</span>
+                                <span style="color:#a78bfa; font-family:'JetBrains Mono';" id="s-fr-base-wid">—</span>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; font-size:12px;" id="s-gap-row">
+                                <span style="color:var(--muted);">Gap (×(N-1))</span>
+                                <span style="color:#f59e0b; font-family:'JetBrains Mono';" id="s-fr-gap-wid">—</span>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; font-size:12px; border-top:1px solid rgba(255,255,255,0.1); padding-top:4px; margin-top:2px;">
+                                <span style="color:#e2e8f0; font-weight:700;">Total Width</span>
+                                <span style="color:#34d399; font-family:'JetBrains Mono'; font-weight:700;" id="s-fr-total-wid">—</span>
+                            </div>
+                        </div>
+                    </div>
                     <div class="data-row"
                         style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border); flex-direction:column; gap:6px;">
                         <span
@@ -1720,7 +1786,7 @@
             skColor: '#ef4444', skOpacity: 0.12, skEffect: 'none',
             lashType: 'strap', lashMSL: 100, zoom2D: 1.0, showWarningLash: true, showVLashing: true,
             isFREditMode: false, hiddenFRs: [], isRotateMode: false,
-            frBedH: 0.70, slotH: 2.89
+            frBedH: 0.70, slotH: 2.89, frGap: 0.0, frColor: '#b91c1c', frEdgeColor: '#ef4444', frType: '40'
         };
 
         const LASH_MSL_MAP = {
@@ -1768,10 +1834,15 @@
         renderCargoRows();
 
         // Sync UI inputs with loaded state
+        if (state.frType === '20') {
+            const r20 = document.getElementById('frType20'); if (r20) r20.checked = true;
+        } else {
+            const r40 = document.getElementById('frType40'); if (r40) r40.checked = true;
+        }
         document.getElementById('frL').value = FR_SPEC.L;
         document.getElementById('frW').value = FR_SPEC.W;
         document.getElementById('frH').value = FR_SPEC.H;
-        document.getElementById('frPL').value = FR_SPEC.PL || 45.0;
+        document.getElementById('frPL').value = FR_SPEC.PL || (state.frType === '20' ? 22.5 : 45.0);
         const elBedHInit = document.getElementById('frBedH'); if (elBedHInit) elBedHInit.value = state.frBedH !== undefined ? state.frBedH : 0.70;
         const elSlotHInit = document.getElementById('slotH'); if (elSlotHInit) elSlotHInit.value = state.slotH !== undefined ? state.slotH : 2.89;
         document.getElementById('tLashCount').value = state.tLashCount;
@@ -2022,8 +2093,8 @@
 
                     const LInfo = getLayout();
                     const frLeft = -FR_SPEC.L / 2; const frRight = FR_SPEC.L / 2;
-                    const frTop = -(LInfo.frCount * FR_SPEC.W) / 2;
-                    const frBottom = (LInfo.frCount * FR_SPEC.W) / 2;
+                    const frTop = -(LInfo.totalWid) / 2;
+                    const frBottom = (LInfo.totalWid) / 2;
 
                     const cL = state.orient === 'along' ? dragObj.userData.cD.L : dragObj.userData.cD.W;
                     const cW = state.orient === 'along' ? dragObj.userData.cD.W : dragObj.userData.cD.L;
@@ -2318,6 +2389,29 @@
             }
         }
 
+        function onFrTypeChange(type) {
+            state.frType = type;
+            if (type === '20') {
+                FR_SPEC.L = 6.096;
+                FR_SPEC.PL = 22.5;
+            } else {
+                FR_SPEC.L = 12.192;
+                FR_SPEC.PL = 45.0;
+            }
+            const elFrL = document.getElementById('frL'); if (elFrL) elFrL.value = FR_SPEC.L;
+            const elFrPL = document.getElementById('frPL'); if (elFrPL) elFrPL.value = FR_SPEC.PL;
+            const elTypeDisp = document.getElementById('frBedHType'); if (elTypeDisp) elTypeDisp.textContent = type;
+            
+            document.querySelectorAll('.fr-type-label').forEach(el => {
+                el.textContent = type;
+            });
+
+            saveSystem();
+            uiUpdate();
+            if (typeof recalc === 'function') recalc();
+        }
+        window.onFrTypeChange = onFrTypeChange;
+
         window.addCargoRow = addCargoRow;
         window.duplicateCargoRow = duplicateCargoRow;
         window.removeCargoRow = removeCargoRow;
@@ -2445,6 +2539,20 @@
             document.getElementById('s-wt').textContent = `${LInfo.totalWt.toFixed(1)} t`;
             document.getElementById('s-orient').textContent = state.orient === 'along' ? 'Along Side' : 'Athwartship';
             document.getElementById('s-fr').textContent = `${LInfo.frCount} Units`;
+
+            // Total FR Width breakdown
+            const _frGap = state.frGap || 0;
+            const _frBaseWid = LInfo.frCount * 2.438; // FR_SPEC.W
+            const _gapTotal = LInfo.frCount > 1 ? (LInfo.frCount - 1) * _frGap : 0;
+            const _totalWid = _frBaseWid + _gapTotal;
+            const elBaseWid = document.getElementById('s-fr-base-wid');
+            const elGapWid = document.getElementById('s-fr-gap-wid');
+            const elTotalWid = document.getElementById('s-fr-total-wid');
+            const elGapRow = document.getElementById('s-gap-row');
+            if (elBaseWid) elBaseWid.textContent = `${_frBaseWid.toFixed(3)} m`;
+            if (elGapRow) elGapRow.style.display = _frGap > 0 ? 'flex' : 'none';
+            if (elGapWid) elGapWid.textContent = `+${_gapTotal.toFixed(3)} m`;
+            if (elTotalWid) elTotalWid.textContent = `${_totalWid.toFixed(3)} m`;
             document.getElementById('s-kill').textContent = `${LInfo.totalTEU} TEU`;
 
             // Sync bed thickness & slot height inputs
@@ -2459,6 +2567,24 @@
                 state.slotH = parseFloat(elSlot.value);
             } else {
                 state.slotH = 2.89;
+            }
+            const elGap = document.getElementById('frGapInput');
+            if (elGap && !isNaN(parseFloat(elGap.value))) {
+                state.frGap = Math.max(0, parseFloat(elGap.value));
+            } else {
+                state.frGap = 0.0;
+            }
+            const elFrColor = document.getElementById('frColorPicker');
+            if (elFrColor) {
+                state.frColor = elFrColor.value;
+                const hexSpan = document.getElementById('frColorHex');
+                if (hexSpan) hexSpan.textContent = elFrColor.value;
+            }
+            const elFrEdgeColor = document.getElementById('frEdgeColorPicker');
+            if (elFrEdgeColor) {
+                state.frEdgeColor = elFrEdgeColor.value;
+                const edgeHexSpan = document.getElementById('frEdgeColorHex');
+                if (edgeHexSpan) edgeHexSpan.textContent = elFrEdgeColor.value;
             }
             FR_BED_H = state.frBedH;
 
@@ -2545,10 +2671,12 @@
             const targetLen = bbkArrL;
             const targetWid = bbkArrW;
 
-            const autoFr = Math.max(1, Math.ceil(targetWid / FR_SPEC.W));
+            const frGap = state.frGap || 0;
+            const FR_STRIDE = FR_SPEC.W + frGap;
+            const autoFr = Math.max(1, Math.ceil(frGap > 0 ? (targetWid + frGap) / FR_STRIDE : targetWid / FR_SPEC.W));
             const frCount = state.frManualCount !== null ? state.frManualCount : autoFr;
 
-            const totalWid = frCount * FR_SPEC.W;
+            const totalWid = frCount * FR_SPEC.W + (frCount > 1 ? (frCount - 1) * frGap : 0);
             const totalLen = FR_SPEC.L;
 
             const isOL = targetLen > FR_SPEC.L;
@@ -2596,8 +2724,8 @@
                 const totalCargoTopY = totalBedH_calc + timberH_calc + yOffset + c.H;
                 const tiers = Math.max(1, Math.ceil(totalCargoTopY / SLOT_H_calc));
 
-                const minSz = Math.floor(c_minZ / FR_SPEC.W + (frCount - 1) / 2 + 0.5 + 0.001);
-                const maxSz = Math.floor(c_maxZ / FR_SPEC.W + (frCount - 1) / 2 + 0.5 - 0.001);
+                const minSz = Math.floor(c_minZ / FR_STRIDE + (frCount - 1) / 2 + 0.5 + 0.001);
+                const maxSz = Math.floor(c_maxZ / FR_STRIDE + (frCount - 1) / 2 + 0.5 - 0.001);
 
                 for (let y = 0; y < tiers; y++) {
                     for (let sx = minSx; sx <= maxSx; sx++) {
@@ -2643,7 +2771,7 @@
                 const c_maxZ = c.z + cW / 2;
 
                 for (let i = 0; i < frCount; i++) {
-                    const zStart = (i - (frCount - 1) / 2) * FR_SPEC.W - FR_SPEC.W / 2;
+                    const zStart = (i - (frCount - 1) / 2) * FR_STRIDE - FR_SPEC.W / 2;
                     const zEnd = zStart + FR_SPEC.W;
                     const overlap = Math.max(0, Math.min(zEnd, c_maxZ) - Math.max(zStart, c_minZ));
                     if (overlap > 0.001) {
@@ -2986,21 +3114,27 @@
             const BASE_H = FR_BED_H; // 40FR Bed Unit: 0.70m
 
             // Base FRs
+            const frGap3d = state.frGap || 0;
+            const FR_STRIDE_3d = FR_SPEC.W + frGap3d;
             for (let i = 0; i < L.frCount; i++) {
                 const relZ = i - (L.frCount - 1) / 2;
                 if (state.hiddenFRs.includes(relZ)) continue;
 
-                const z = relZ * FR_SPEC.W;
+                const z = relZ * FR_STRIDE_3d;
 
-                // 40FR Bed Unit (Red) - 0.70m thick
+                // 40FR Bed Unit - user-defined color
                 const geo = new THREE.BoxGeometry(FR_SPEC.L, BASE_H, FR_SPEC.W);
-                const mat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.4, metalness: 0.4 });
+                const frHexColor = state.frColor || '#b91c1c';
+                const frEdgeHexColor = state.frEdgeColor || '#ef4444';
+                const frColorInt = parseInt(frHexColor.replace('#', ''), 16);
+                const frEdgeColorInt = parseInt(frEdgeHexColor.replace('#', ''), 16);
+                const mat = new THREE.MeshStandardMaterial({ color: frColorInt, roughness: 0.4, metalness: 0.4 });
                 const mesh = new THREE.Mesh(geo, mat);
                 mesh.position.set(0, BASE_H / 2, z);
                 mesh.receiveShadow = true;
                 grp.add(mesh);
-                // FR bed edge lines (bright red)
-                const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0xef4444 }));
+                // FR bed edge lines (user edge color)
+                const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: frEdgeColorInt }));
                 edges.position.copy(mesh.position);
                 grp.add(edges);
 
@@ -3023,9 +3157,9 @@
                 // 40FR number labels
                 const rotH = new THREE.Euler(-Math.PI / 2, 0, Math.PI / 2);
                 const labelPosLeft = new THREE.Vector3(-(FR_SPEC.L / 2 + 0.8), BASE_H + 0.02 + i * 0.001, z);
-                addLabel(`40FR #${L.frCount - i}`, labelPosLeft, '#ffffff', 0.56, true, rotH);
+                addLabel(`#${L.frCount - i}`, labelPosLeft, '#ffffff', 0.84, true, rotH);
                 const labelPosRight = new THREE.Vector3(FR_SPEC.L / 2 + 0.8, BASE_H + 0.02 + i * 0.001, z);
-                addLabel(`40FR #${L.frCount - i}`, labelPosRight, '#ffffff', 0.56, true, rotH);
+                addLabel(`#${L.frCount - i}`, labelPosRight, '#ffffff', 0.84, true, rotH);
 
                 // H label on top FR side faces
                 addLabel(`H: ${BASE_H.toFixed(2)}m`, new THREE.Vector3(0, BASE_H / 2, z + FR_SPEC.W / 2 + 0.01), '#06b6d4', 0.35, true, new THREE.Euler(0, 0, 0));
@@ -3050,7 +3184,7 @@
                 const mesh = new THREE.Mesh(geo, mat);
                 const sx = s.x * FR_SPEC.L;
                 const sy = bottomY + s.y * SLOT_H_3d + SLOT_H_3d / 2;
-                const sz = (s.z - (L.frCount - 1) / 2) * FR_SPEC.W;
+                const sz = (s.z - (L.frCount - 1) / 2) * FR_STRIDE_3d;
                 mesh.position.set(sx, sy, sz);
                 grp.add(mesh);
 
@@ -3695,8 +3829,10 @@
 
             if (state.isFREditMode) {
                 // Determine which FR slot was clicked
+                const frGapClick = state.frGap || 0;
+                const FR_STRIDE_click = FR_SPEC.W + frGapClick;
                 for (let i = 0; i < LInfo.frCount; i++) {
-                    const zOffset = (i - (LInfo.frCount - 1) / 2) * FR_SPEC.W;
+                    const zOffset = (i - (LInfo.frCount - 1) / 2) * FR_STRIDE_click;
                     const rx = ox - (FR_SPEC.L / 2) * scale;
                     const ry = oy + (zOffset - FR_SPEC.W / 2) * scale;
                 }
@@ -3706,11 +3842,11 @@
 
                 // Check if clicked within X bounds [-L/2, L/2]
                 if (clickWorldX >= -FR_SPEC.L / 2 && clickWorldX <= FR_SPEC.L / 2) {
-                    const relZ = Math.round(clickWorldZ / FR_SPEC.W * 10) / 10;
+                    const relZ = Math.round(clickWorldZ / FR_STRIDE_click * 10) / 10;
                     // Find which base slot this corresponds to
                     for (let i = 0; i < LInfo.frCount; i++) {
                         const slotRelZ = i - (LInfo.frCount - 1) / 2;
-                        if (Math.abs(clickWorldZ - slotRelZ * FR_SPEC.W) < FR_SPEC.W / 2) {
+                        if (Math.abs(clickWorldZ - slotRelZ * FR_STRIDE_click) < FR_SPEC.W / 2) {
                             if (state.hiddenFRs.includes(slotRelZ)) {
                                 state.hiddenFRs = state.hiddenFRs.filter(z => z !== slotRelZ);
                             } else {
@@ -3803,8 +3939,8 @@
                 if (Math.abs(tgtZ) < SNAP_DIST) { tgtZ = 0; snappedZ = true; snapLines2D.push({ x1: -50, z1: 0, x2: 50, z2: 0 }); }
 
                 const frLeft = -FR_SPEC.L / 2; const frRight = FR_SPEC.L / 2;
-                const frTop = -(LInfo.frCount * FR_SPEC.W) / 2;
-                const frBottom = (LInfo.frCount * FR_SPEC.W) / 2;
+                const frTop = -(LInfo.totalWid) / 2;
+                const frBottom = (LInfo.totalWid) / 2;
 
                 const draggingC = cargosData[dragObj2DIdx];
                 const cL = state.orient === 'along' ? draggingC.L : draggingC.W;
@@ -3942,16 +4078,22 @@
             ctx2.rotate(Math.PI / 2);
             ctx2.translate(-ox, -oy);
 
+            const frGap2d = state.frGap || 0;
+            const FR_STRIDE_2d = FR_SPEC.W + frGap2d;
             for (let i = 0; i < L.frCount; i++) {
                 const relZ = i - (L.frCount - 1) / 2;
                 if (state.hiddenFRs.includes(relZ)) continue;
 
-                const zOffset = relZ * FR_SPEC.W;
+                const zOffset = relZ * FR_STRIDE_2d;
                 const rx = ox - (FR_SPEC.L / 2) * scale;
                 const ry = oy + (zOffset - FR_SPEC.W / 2) * scale;
-                ctx2.fillStyle = '#1e40af'; ctx2.fillRect(rx, ry, FR_SPEC.L * scale, FR_SPEC.W * scale);
-                ctx2.strokeStyle = '#3b82f6'; ctx2.lineWidth = 1; ctx2.strokeRect(rx, ry, FR_SPEC.L * scale, FR_SPEC.W * scale);
-                ctx2.fillStyle = '#60a5fa';
+                const fr2dFill = state.frColor || '#b91c1c';
+                const fr2dStroke = state.frEdgeColor || '#ef4444';
+                // derive lighter dot color from fill
+                const fr2dDot = fr2dStroke;
+                ctx2.fillStyle = fr2dFill; ctx2.fillRect(rx, ry, FR_SPEC.L * scale, FR_SPEC.W * scale);
+                ctx2.strokeStyle = fr2dStroke; ctx2.lineWidth = 1; ctx2.strokeRect(rx, ry, FR_SPEC.L * scale, FR_SPEC.W * scale);
+                ctx2.fillStyle = fr2dDot;
                 [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(c => {
                     ctx2.beginPath(); ctx2.arc(rx + (c[0] > 0 ? FR_SPEC.L - 0.3 : 0.3) * scale, ry + (c[1] > 0 ? FR_SPEC.W - 0.3 : 0.3) * scale, 2, 0, Math.PI * 2); ctx2.fill();
                 });
@@ -3959,13 +4101,13 @@
 
             L.killedSlots.forEach(s => {
                 const rx = ox + (s.x * FR_SPEC.L - FR_SPEC.L / 2) * scale;
-                const rzOffset = (s.z - (L.frCount - 1) / 2) * FR_SPEC.W;
+                const rzOffset = (s.z - (L.frCount - 1) / 2) * FR_STRIDE_2d;
                 const ry = oy + (rzOffset - FR_SPEC.W / 2) * scale;
                 ctx2.fillStyle = 'rgba(239, 68, 68, 0.15)'; ctx2.fillRect(rx, ry, FR_SPEC.L * scale, FR_SPEC.W * scale);
                 ctx2.strokeStyle = '#ef4444'; ctx2.lineWidth = 1.5; ctx2.strokeRect(rx, ry, FR_SPEC.L * scale, FR_SPEC.W * scale);
                 if (s.x === 0 && s.y === 0) {
                     const zoom = forceW ? 1.0 : (state.zoom2D || 1.0);
-                    const frFontSize = Math.max(8, Math.min(80, Math.round(10 * zoom)));
+                    const frFontSize = Math.max(12, Math.min(120, Math.round(15 * zoom)));
                     const labelOffset = Math.max(12, Math.round(15 * zoom));
 
                     ctx2.fillStyle = '#ffffff';
@@ -3977,7 +4119,7 @@
                     ctx2.rotate(-Math.PI / 2);
                     ctx2.textAlign = 'center';
                     ctx2.textBaseline = 'bottom';
-                    ctx2.fillText(`40FR #${L.frCount - s.z}`, 0, 0);
+                    ctx2.fillText(`#${L.frCount - s.z}`, 0, 0);
                     ctx2.restore();
 
                     // Bottom label (visually)
@@ -3986,7 +4128,7 @@
                     ctx2.rotate(-Math.PI / 2);
                     ctx2.textAlign = 'center';
                     ctx2.textBaseline = 'top';
-                    ctx2.fillText(`40FR #${L.frCount - s.z}`, 0, 0);
+                    ctx2.fillText(`#${L.frCount - s.z}`, 0, 0);
                     ctx2.restore();
                 }
             });
@@ -5373,7 +5515,7 @@
             const isApproved = resOkT && resOkL && resOkTp;
 
             const paragraphs = [
-                `SUMMARY: This report details the stowage and securing plan for a break-bulk cargo unit with dimensions of ${L.bbkArrL.toFixed(2)}m (L) x ${L.bbkArrW.toFixed(2)}m (W) x ${L.bbkArrH.toFixed(2)}m (H). The total unit mass is ${L.totalWt.toFixed(1)} MT, stowed on a customized bedding arrangement consisting of ${L.frCount} x 40ft Flat Rack (40FR) units.`,
+                `SUMMARY: This report details the stowage and securing plan for a break-bulk cargo unit with dimensions of ${L.bbkArrL.toFixed(2)}m (L) x ${L.bbkArrW.toFixed(2)}m (W) x ${L.bbkArrH.toFixed(2)}m (H). The total unit mass is ${L.totalWt.toFixed(1)} MT, stowed on a customized bedding arrangement consisting of ${L.frCount} x ${state.frType || '40'}ft Flat Rack (${state.frType || '40'}FR) units.`,
                 `SECURING: To ensure maritime safety and structural integrity, the securing arrangement utilizes a total of ${state.tLashCount + state.lLashCount + state.tVLashCount + state.lVLashCount} lashing points. Specifically, ${state.tLashCount} transverse belts and ${state.lLashCount} longitudinal belts are deployed (MSL: ${state.lashMSL || 100} kN), supplemented by Vertical/V-style lashings for enhanced stability.`,
                 `ANALYSIS: Based on IMO CSS Code Annex 13 calculations, the security analysis indicates the arrangement is ${isApproved ? 'SUFFICIENT' : 'INSUFFICIENT'} for sea transport. Securing Capacities: Transverse Sliding ${R.CapT.toFixed(1)} kN (Req: ${R.Ft_req.toFixed(1)} kN), Longitudinal Sliding ${R.CapL.toFixed(1)} kN (Req: ${R.Fl_req.toFixed(1)} kN), and Tipping Stability ${R.CapTp.toFixed(1)} kNm (Req: ${R.Mt_req.toFixed(1)} kNm).`,
                 isApproved
@@ -5404,7 +5546,7 @@
             drawCell(12, y, 62, 8, "Dimensions (LxWxH)", `${L.bbkArrL.toFixed(2)} x ${L.bbkArrW.toFixed(2)} x ${L.bbkArrH.toFixed(2)} m`);
             drawCell(74, y, 45, 8, "Total Mass", `${L.totalWt.toFixed(1)} t`);
             drawCell(119, y, 35, 8, "Coeff (mu)", "0.30");
-            drawCell(154, y, 44, 8, "Bedding", `${L.frCount}x 40FR`);
+            drawCell(154, y, 44, 8, "Bedding", `${L.frCount}x ${state.frType || '40'}FR`);
             y += 18;
 
             // Section 2: Lashing (Compact)
