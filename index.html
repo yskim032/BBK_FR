@@ -1098,6 +1098,8 @@
                 ON</button>
             <button class="view-btn" id="btnVLashing" onclick="toggleVLashing()"
                 style="border-left: 1px solid var(--border); margin-left: 8px; color: var(--accent2);">V-LASHING<br>ON</button>
+            <button class="view-btn" id="btnShellDist" onclick="toggleShellDist()"
+                style="border-left: 1px solid var(--border); margin-left: 8px; color: #a855f7;">SHELL<br>DIST: OFF</button>
             <button class="view-btn" id="btnLifting" onclick="toggleLifting()"
                 style="border-left: 1px solid var(--border); margin-left: 8px; color: #10b981;">LIFTING<br>SIM:
                 OFF</button>
@@ -1420,6 +1422,32 @@
         <div class="canvas-wrapper" id="canvas-wrapper">
             <canvas id="c3d"></canvas>
             <canvas id="c2d"></canvas>
+
+            <!-- Shell Distance Panel (overlay, bottom of 2D canvas) -->
+            <div id="shellDistPanel" style="display:none; position:absolute; bottom:16px; left:50%; transform:translateX(-50%);
+                background:rgba(15,23,42,0.92); border:1.5px solid #a855f7; border-radius:14px; padding:12px 24px;
+                gap:20px; align-items:center; z-index:200; backdrop-filter:blur(10px);
+                box-shadow:0 8px 32px rgba(168,85,247,0.3); flex-wrap:wrap; justify-content:center;">
+                <span style="color:#a855f7; font-weight:700; font-size:13px; letter-spacing:1px;">⚓ SEA SIDE</span>
+                <div style="display:flex; gap:8px;">
+                    <button id="shellSidePS" onclick="setShellSide('PS')"
+                        style="padding:6px 18px; border-radius:8px; border:1.5px solid #a855f7; background:rgba(168,85,247,0.3);
+                        color:#a855f7; font-weight:700; font-size:12px; cursor:pointer; transition:all 0.2s;"
+                        class="active">PORT SIDE (PS)</button>
+                    <button id="shellSideSB" onclick="setShellSide('SB')"
+                        style="padding:6px 18px; border-radius:8px; border:1.5px solid #38bdf8; background:transparent;
+                        color:#38bdf8; font-weight:700; font-size:12px; cursor:pointer; transition:all 0.2s;">STAR BOARD (SB)</button>
+                </div>
+                <span style="color:#9ca3af; font-weight:600; font-size:12px; margin-left:8px;">SHELL THICKNESS</span>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <input type="number" id="shellThicknessInput" value="1.0" min="0.1" step="0.1"
+                        onchange="setShellThickness(this.value)"
+                        style="width:70px; padding:5px 8px; border-radius:7px; border:1.5px solid #a855f7;
+                        background:rgba(0,0,0,0.5); color:#f3f4f6; font-size:13px; font-weight:700; text-align:center;" />
+                    <span style="color:#9ca3af; font-size:12px;">m</span>
+                </div>
+                <span style="color:#ef4444; font-size:11px; opacity:0.8;">★ Left-click canvas to move CoG</span>
+            </div>
 
             <div id="fc-container">
                 <canvas id="fc-canvas"></canvas>
@@ -1786,7 +1814,9 @@
             skColor: '#ef4444', skOpacity: 0.12, skEffect: 'none',
             lashType: 'strap', lashMSL: 100, zoom2D: 1.0, showWarningLash: true, showVLashing: true,
             isFREditMode: false, hiddenFRs: [], isRotateMode: false,
-            frBedH: 0.70, slotH: 2.89, frGap: 0.0, frColor: '#b91c1c', frEdgeColor: '#ef4444', frType: '40'
+            frBedH: 0.70, slotH: 2.89, frGap: 0.0, frColor: '#b91c1c', frEdgeColor: '#ef4444', frType: '40',
+            showShellDist: false, shellSide: 'PS', shellThickness: 1.0,
+            cogOffsetX: null, cogOffsetZ: null
         };
 
         const LASH_MSL_MAP = {
@@ -1898,6 +1928,44 @@
 
             syncVLashingBtn();
             saveSystem();
+            uiUpdate();
+        }
+
+        function toggleShellDist() {
+            state.showShellDist = !state.showShellDist;
+            const btn = document.getElementById('btnShellDist');
+            if (btn) {
+                btn.innerHTML = `SHELL<br>DIST: ${state.showShellDist ? 'ON' : 'OFF'}`;
+                btn.style.color = state.showShellDist ? '#a855f7' : '#6b7280';
+            }
+            const panel = document.getElementById('shellDistPanel');
+            if (panel) panel.style.display = state.showShellDist ? 'flex' : 'none';
+            if (state.showShellDist) {
+                // Reset CoG override when turning on
+                state.cogOffsetX = null;
+                state.cogOffsetZ = null;
+            }
+            uiUpdate();
+        }
+
+        function setShellSide(side) {
+            state.shellSide = side;
+            const psBtn = document.getElementById('shellSidePS');
+            const sbBtn = document.getElementById('shellSideSB');
+            if (psBtn) {
+                psBtn.style.background = side === 'PS' ? 'rgba(168,85,247,0.5)' : 'transparent';
+                psBtn.style.boxShadow = side === 'PS' ? '0 0 10px rgba(168,85,247,0.4)' : 'none';
+            }
+            if (sbBtn) {
+                sbBtn.style.background = side === 'SB' ? 'rgba(56,189,248,0.4)' : 'transparent';
+                sbBtn.style.boxShadow = side === 'SB' ? '0 0 10px rgba(56,189,248,0.4)' : 'none';
+            }
+            uiUpdate();
+        }
+
+        function setShellThickness(val) {
+            const v = parseFloat(val);
+            if (!isNaN(v) && v > 0) state.shellThickness = v;
             uiUpdate();
         }
 
@@ -3827,6 +3895,36 @@
             const mx = e.clientX - rect.left;
             const my = e.clientY - rect.top;
 
+            // ── Shell Dist Mode: Left-click moves CoG ──
+            if (state.showShellDist && e.button === 0) {
+                // Canvas is rotated 90°: worldX = (my-oy)/scale, worldZ = -(mx-ox)/scale
+                const clickWorldX = (my - oy) / scale;
+                const clickWorldZ = -(mx - ox) / scale;
+
+                // Check if click is near existing CoG icon (within 20px) → allow dragging
+                // For simplicity, any left-click sets CoG to that position when shell mode is on
+                // But only if NOT hitting a cargo (let cargo drag take priority)
+                let hitCargo = false;
+                for (let i = cargosData.length - 1; i >= 0; i--) {
+                    const c = cargosData[i];
+                    const cL = state.orient === 'along' ? c.L : c.W;
+                    const cW = state.orient === 'along' ? c.W : c.L;
+                    const scX = ox - c.z * scale;
+                    const scY = oy + c.x * scale;
+                    const sw = cW * scale; const sh = cL * scale;
+                    if (mx >= scX - sw / 2 && mx <= scX + sw / 2 && my >= scY - sh / 2 && my <= scY + sh / 2) {
+                        hitCargo = true; break;
+                    }
+                }
+
+                if (!hitCargo) {
+                    state.cogOffsetX = clickWorldX;
+                    state.cogOffsetZ = clickWorldZ;
+                    uiUpdate();
+                    return;
+                }
+            }
+
             if (state.isFREditMode) {
                 // Determine which FR slot was clicked
                 const frGapClick = state.frGap || 0;
@@ -4052,7 +4150,7 @@
                     if (mx >= scX - sw / 2 && mx <= scX + sw / 2 && my >= scY - sh / 2 && my <= scY + sh / 2) { hit = true; break; }
                 }
             }
-            cv2.style.cursor = hit ? 'grab' : 'default';
+            cv2.style.cursor = hit ? 'grab' : (state.showShellDist ? 'crosshair' : 'default');
         });
 
         window.addEventListener('keydown', e => {
@@ -4323,8 +4421,163 @@
             ctx2.restore();
 
             ctx2.restore(); // Restore global canvas rotation
+
+            // ── SHELL DISTANCE MODE ──
+            if (state.showShellDist) {
+                drawShellDistMode(L, W, H, forceW);
+            }
         }
 
+
+        function drawShellDistMode(L, W, H, forceW) {
+            const { scale, ox, oy } = get2DParams(W, H, L, forceW ? 150 : null);
+            const zoom = forceW ? 1.0 : (state.zoom2D || 1.0);
+
+            // ── Compute BBK CoG in world coordinates ──
+            let cogX = 0, cogZ = 0;
+            if (L.cargos.length > 0 && L.totalWt > 0) {
+                L.cargos.forEach(c => { cogX += c.x * c.wt; cogZ += c.z * c.wt; });
+                cogX /= L.totalWt; cogZ /= L.totalWt;
+            }
+            // Allow user override
+            if (state.cogOffsetX !== null) cogX = state.cogOffsetX;
+            if (state.cogOffsetZ !== null) cogZ = state.cogOffsetZ;
+
+            const shellT = state.shellThickness || 1.0;
+            const halfWid = L.totalWid / 2;
+
+            // Ship shell is on Port (+Z) or Starboard (-Z) side
+            const isPS = state.shellSide === 'PS';
+            // Outer shell edge is beyond the FR boundary
+            // PS: outer = +halfWid + extra (but we show wall at the FR edge extended by user offset)
+            // We define: shellOuter (further from center), shellInner (facing cargo)
+            // For simplicity: shell outer face at ±(halfWid + shellT), shell inner face at ±halfWid
+            const signZ = isPS ? 1 : -1; // PS is +Z direction, SB is -Z
+
+            // Shell wall Z coords in world space
+            const shellInnerZ = signZ * halfWid;         // inner face of shell plate
+            const shellOuterZ = signZ * (halfWid + shellT); // outer face
+
+            // Convert world Z to screen X (since canvas is rotated 90°: screenX = ox - worldZ*scale)
+            const shellInnerSX = ox - shellInnerZ * scale;
+            const shellOuterSX = ox - shellOuterZ * scale;
+            // FR top/bottom in screen Y (worldX → screenY = oy + worldX*scale)
+            const frTopSY  = oy - (L.totalLen / 2) * scale;
+            const frBotSY  = oy + (L.totalLen / 2) * scale;
+
+            // ── Draw Shell plate ──
+            ctx2.save();
+            // Shell fill
+            const shellFillClr = isPS ? 'rgba(168,85,247,0.25)' : 'rgba(56,189,248,0.25)';
+            const shellStrokeClr = isPS ? '#a855f7' : '#38bdf8';
+            const wallLeft  = Math.min(shellInnerSX, shellOuterSX);
+            const wallRight = Math.max(shellInnerSX, shellOuterSX);
+            ctx2.fillStyle = shellFillClr;
+            ctx2.fillRect(wallLeft, frTopSY, wallRight - wallLeft, frBotSY - frTopSY);
+            ctx2.strokeStyle = shellStrokeClr;
+            ctx2.lineWidth = 2.5;
+            ctx2.setLineDash([]);
+            ctx2.strokeRect(wallLeft, frTopSY, wallRight - wallLeft, frBotSY - frTopSY);
+
+            // Shell label (vertical on screen)
+            const shellLabelFontSize = Math.max(10, Math.min(28, Math.round(13 * zoom)));
+            ctx2.fillStyle = shellStrokeClr;
+            ctx2.font = `bold ${shellLabelFontSize}px Outfit`;
+            ctx2.textAlign = 'center'; ctx2.textBaseline = 'middle';
+            const shellMidSX = (shellInnerSX + shellOuterSX) / 2;
+            const shellMidSY = (frTopSY + frBotSY) / 2;
+            ctx2.save();
+            ctx2.translate(shellMidSX, shellMidSY);
+            ctx2.rotate(-Math.PI / 2);
+            ctx2.fillText(`SHELL (${shellT.toFixed(1)}m)`, 0, 0);
+            ctx2.restore();
+            ctx2.restore();
+
+            // ── CoG position in screen space (canvas is rotated, so worldX→screenY, worldZ→screenX) ──
+            const cogSX = ox - cogZ * scale;
+            const cogSY = oy + cogX * scale;
+
+            // ── Draw distance lines from CoG to shell inner/outer ──
+            const distInner = Math.abs(cogZ - shellInnerZ);
+            const distOuter = Math.abs(cogZ - shellOuterZ);
+
+            // Line to inner face
+            ctx2.save();
+            ctx2.strokeStyle = '#fbbf24'; ctx2.lineWidth = 2; ctx2.setLineDash([8, 5]);
+            ctx2.beginPath(); ctx2.moveTo(cogSX, cogSY); ctx2.lineTo(shellInnerSX, cogSY); ctx2.stroke();
+            ctx2.setLineDash([]);
+            // Arrow tips
+            [[cogSX, shellInnerSX], [shellOuterSX, cogSX]].forEach(() => {}); // skip, we draw labels
+            // Label (inner)
+            const dimFontSize = Math.max(10, Math.min(36, Math.round(13 * zoom)));
+            ctx2.fillStyle = '#fbbf24'; ctx2.font = `bold ${dimFontSize}px 'JetBrains Mono', monospace`;
+            ctx2.textAlign = 'center'; ctx2.textBaseline = 'middle';
+            ctx2.shadowColor = 'rgba(0,0,0,0.9)'; ctx2.shadowBlur = 5;
+            const innerMidX = (cogSX + shellInnerSX) / 2;
+            ctx2.save(); ctx2.translate(innerMidX, cogSY - 18 * zoom); ctx2.rotate(-Math.PI / 2);
+            ctx2.fillText(`${distInner.toFixed(2)}m`, 0, 0); ctx2.restore();
+            ctx2.shadowBlur = 0;
+            ctx2.restore();
+
+            // Line to outer face
+            ctx2.save();
+            ctx2.strokeStyle = '#f97316'; ctx2.lineWidth = 2; ctx2.setLineDash([6, 4]);
+            ctx2.beginPath(); ctx2.moveTo(cogSX, cogSY); ctx2.lineTo(shellOuterSX, cogSY); ctx2.stroke();
+            ctx2.setLineDash([]);
+            ctx2.fillStyle = '#f97316'; ctx2.font = `bold ${dimFontSize}px 'JetBrains Mono', monospace`;
+            ctx2.textAlign = 'center'; ctx2.textBaseline = 'middle';
+            ctx2.shadowColor = 'rgba(0,0,0,0.9)'; ctx2.shadowBlur = 5;
+            const outerMidX = (cogSX + shellOuterSX) / 2;
+            ctx2.save(); ctx2.translate(outerMidX, cogSY + 20 * zoom); ctx2.rotate(-Math.PI / 2);
+            ctx2.fillText(`${distOuter.toFixed(2)}m`, 0, 0); ctx2.restore();
+            ctx2.shadowBlur = 0;
+            ctx2.restore();
+
+            // ── Draw CoG Icon ──
+            ctx2.save();
+            const r = Math.max(8, Math.round(14 * zoom));
+            // Crosshair outer ring
+            ctx2.beginPath(); ctx2.arc(cogSX, cogSY, r, 0, Math.PI * 2);
+            ctx2.strokeStyle = '#ef4444'; ctx2.lineWidth = 2.5; ctx2.stroke();
+            // Inner filled circle
+            ctx2.beginPath(); ctx2.arc(cogSX, cogSY, r * 0.28, 0, Math.PI * 2);
+            ctx2.fillStyle = '#ef4444'; ctx2.fill();
+            // Cross lines
+            ctx2.strokeStyle = '#ef4444'; ctx2.lineWidth = 1.8;
+            ctx2.beginPath(); ctx2.moveTo(cogSX - r * 1.5, cogSY); ctx2.lineTo(cogSX + r * 1.5, cogSY); ctx2.stroke();
+            ctx2.beginPath(); ctx2.moveTo(cogSX, cogSY - r * 1.5); ctx2.lineTo(cogSX, cogSY + r * 1.5); ctx2.stroke();
+            // Triangle marker below
+            const triSize = Math.max(6, Math.round(8 * zoom));
+            ctx2.beginPath();
+            ctx2.moveTo(cogSX, cogSY + r + triSize * 1.4);
+            ctx2.lineTo(cogSX - triSize * 0.7, cogSY + r + 1);
+            ctx2.lineTo(cogSX + triSize * 0.7, cogSY + r + 1);
+            ctx2.closePath(); ctx2.fillStyle = '#ef4444'; ctx2.fill();
+            // "CoG" label
+            const cogFontSize = Math.max(9, Math.round(11 * zoom));
+            ctx2.fillStyle = '#ef4444'; ctx2.font = `bold ${cogFontSize}px Outfit`;
+            ctx2.textAlign = 'left'; ctx2.textBaseline = 'middle';
+            ctx2.shadowColor = 'rgba(0,0,0,0.9)'; ctx2.shadowBlur = 4;
+            ctx2.fillText('CoG', cogSX + r * 1.6, cogSY - r * 0.7);
+            ctx2.shadowBlur = 0;
+            ctx2.restore();
+
+            // ── Shell side label ──
+            ctx2.save();
+            const sideLabelFontSize = Math.max(11, Math.min(32, Math.round(14 * zoom)));
+            ctx2.font = `bold ${sideLabelFontSize}px Outfit`;
+            ctx2.textAlign = 'center'; ctx2.textBaseline = 'middle';
+            ctx2.fillStyle = shellStrokeClr;
+            ctx2.shadowColor = 'rgba(0,0,0,0.9)'; ctx2.shadowBlur = 5;
+            const sideX = isPS ? shellOuterSX - 30 * zoom : shellOuterSX + 30 * zoom;
+            ctx2.save();
+            ctx2.translate(sideX, (frTopSY + frBotSY) / 2);
+            ctx2.rotate(-Math.PI / 2);
+            ctx2.fillText(isPS ? '◀ PORT SHELL' : 'STARBOARD SHELL ▶', 0, 0);
+            ctx2.restore();
+            ctx2.shadowBlur = 0;
+            ctx2.restore();
+        }
 
         function drawDimArrow(x1, y1, x2, y2, val, clr = '#10b981') {
             if (Math.abs(val) <= 0.01) return;
