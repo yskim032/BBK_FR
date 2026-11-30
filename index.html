@@ -4599,6 +4599,44 @@
             const cogSX = ox - cogZ * scale;
             const cogSY = oy + cogX * scale;
 
+            // ── Compute complementary high-contrast colors against BBK cargo color ──
+            const getComplementaryPalette = (hex) => {
+                let c = (hex || '#ec4899').replace('#', '');
+                if (c.length === 3) c = c.split('').map(ch => ch + ch).join('');
+                const num = parseInt(c, 16);
+                const r = ((num >> 16) & 255) / 255;
+                const g = ((num >> 8) & 255) / 255;
+                const b = (num & 255) / 255;
+                const max = Math.max(r, g, b), min = Math.min(r, g, b);
+                let h = 0;
+                if (max !== min) {
+                    const d = max - min;
+                    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+                    else if (max === g) h = ((b - r) / d + 2) * 60;
+                    else h = ((r - g) / d + 4) * 60;
+                }
+                const outerHue = Math.round((h + 180) % 360);
+                const innerHue = Math.round((h + 130) % 360);
+                const cogHue = Math.round((h + 225) % 360);
+                return {
+                    outer: `hsl(${outerHue}, 95%, 64%)`,
+                    inner: `hsl(${innerHue}, 95%, 66%)`,
+                    innerExt: `hsla(${innerHue}, 95%, 66%, 0.65)`,
+                    cog: `hsl(${cogHue}, 100%, 68%)`
+                };
+            };
+
+            let refCargo = lockedCargo;
+            if (!refCargo && L.cargos.length > 0) {
+                refCargo = L.cargos.find(c => {
+                    const cL = L.orient === 'along' ? c.L : c.W;
+                    const cW = L.orient === 'along' ? c.W : c.L;
+                    return Math.abs(cogX - c.x) <= cL / 2 && Math.abs(cogZ - c.z) <= cW / 2;
+                }) || L.cargos[0];
+            }
+            const refHex = (refCargo && refCargo.color) ? refCargo.color : (L.bbkColor || '#ec4899');
+            const pal = getComplementaryPalette(refHex);
+
             // ── Draw distance lines from CoG to shell outer (direct) & inner (offset below) ──
             const distInner = Math.abs(cogZ - shellInnerZ);
             const distOuter = Math.abs(cogZ - shellOuterZ);
@@ -4615,57 +4653,79 @@
                 ctx2.fill();
             };
 
+            const drawLabelBadge = (text, x, y, clr, baseline) => {
+                ctx2.font = `bold ${dimFontSize}px 'JetBrains Mono', monospace`;
+                const tw = ctx2.measureText(text).width;
+                const padX = 6 * zoom;
+                const padY = 3 * zoom;
+                const boxH = dimFontSize + padY * 2;
+                const boxY = baseline === 'bottom' ? y - boxH : y;
+                ctx2.fillStyle = 'rgba(3, 7, 18, 0.88)';
+                ctx2.strokeStyle = clr;
+                ctx2.lineWidth = 1;
+                ctx2.beginPath();
+                if (ctx2.roundRect) ctx2.roundRect(x - tw / 2 - padX, boxY, tw + padX * 2, boxH, 4 * zoom);
+                else ctx2.rect(x - tw / 2 - padX, boxY, tw + padX * 2, boxH);
+                ctx2.fill();
+                ctx2.stroke();
+                ctx2.fillStyle = clr;
+                ctx2.textAlign = 'center';
+                ctx2.textBaseline = 'middle';
+                ctx2.fillText(text, x, boxY + boxH / 2);
+            };
+
             // 1) OUTER face distance — directly connected to CoG at cogSY
             ctx2.save();
-            ctx2.strokeStyle = '#f97316'; ctx2.lineWidth = 2; ctx2.setLineDash([7, 4]);
+            // Dark backing stroke for high contrast
+            ctx2.strokeStyle = 'rgba(3, 7, 18, 0.8)'; ctx2.lineWidth = 4.5; ctx2.setLineDash([7, 4]);
+            ctx2.beginPath(); ctx2.moveTo(cogSX, cogSY); ctx2.lineTo(shellOuterSX, cogSY); ctx2.stroke();
+            ctx2.strokeStyle = pal.outer; ctx2.lineWidth = 2.2; ctx2.setLineDash([7, 4]);
             ctx2.beginPath(); ctx2.moveTo(cogSX, cogSY); ctx2.lineTo(shellOuterSX, cogSY); ctx2.stroke();
             ctx2.setLineDash([]);
             if (Math.abs(shellOuterSX - cogSX) > 12) {
                 const dirToOuter = shellOuterSX > cogSX ? 1 : -1;
-                drawHArrowHead(shellOuterSX, cogSY, -dirToOuter, '#f97316');
-                drawHArrowHead(cogSX, cogSY, dirToOuter, '#f97316');
+                drawHArrowHead(shellOuterSX, cogSY, -dirToOuter, pal.outer);
+                drawHArrowHead(cogSX, cogSY, dirToOuter, pal.outer);
             }
-            ctx2.fillStyle = '#f97316'; ctx2.font = `bold ${dimFontSize}px 'JetBrains Mono', monospace`;
-            ctx2.textAlign = 'center'; ctx2.textBaseline = 'bottom';
-            ctx2.shadowColor = 'rgba(0,0,0,0.95)'; ctx2.shadowBlur = 6;
             const outerMidX = (cogSX + shellOuterSX) / 2;
-            ctx2.fillText(`OUTER ${distOuter.toFixed(2)}m`, outerMidX, cogSY - 8 * zoom);
-            ctx2.shadowBlur = 0;
+            drawLabelBadge(`OUTER ${distOuter.toFixed(2)}m`, outerMidX, cogSY - 7 * zoom, pal.outer, 'bottom');
             ctx2.restore();
 
             // 2) INNER face distance — offset below CoG so it never overlaps the outer line
-            const innerLineY = cogSY + 38 * zoom;
+            const innerLineY = cogSY + 40 * zoom;
             ctx2.save();
             // Vertical extension lines from CoG and Inner Shell face down to innerLineY
-            ctx2.strokeStyle = 'rgba(251,191,36,0.55)'; ctx2.lineWidth = 1.2; ctx2.setLineDash([3, 3]);
+            ctx2.strokeStyle = pal.innerExt; ctx2.lineWidth = 1.5; ctx2.setLineDash([3, 3]);
             ctx2.beginPath(); ctx2.moveTo(cogSX, cogSY); ctx2.lineTo(cogSX, innerLineY + 6 * zoom); ctx2.stroke();
             ctx2.beginPath(); ctx2.moveTo(shellInnerSX, cogSY); ctx2.lineTo(shellInnerSX, innerLineY + 6 * zoom); ctx2.stroke();
 
-            // Horizontal inner distance line
-            ctx2.strokeStyle = '#fbbf24'; ctx2.lineWidth = 2; ctx2.setLineDash([7, 4]);
+            // Horizontal inner distance line with dark backing
+            ctx2.strokeStyle = 'rgba(3, 7, 18, 0.8)'; ctx2.lineWidth = 4.5; ctx2.setLineDash([7, 4]);
+            ctx2.beginPath(); ctx2.moveTo(cogSX, innerLineY); ctx2.lineTo(shellInnerSX, innerLineY); ctx2.stroke();
+            ctx2.strokeStyle = pal.inner; ctx2.lineWidth = 2.2; ctx2.setLineDash([7, 4]);
             ctx2.beginPath(); ctx2.moveTo(cogSX, innerLineY); ctx2.lineTo(shellInnerSX, innerLineY); ctx2.stroke();
             ctx2.setLineDash([]);
             if (Math.abs(shellInnerSX - cogSX) > 12) {
                 const dirToInner = shellInnerSX > cogSX ? 1 : -1;
-                drawHArrowHead(shellInnerSX, innerLineY, -dirToInner, '#fbbf24');
-                drawHArrowHead(cogSX, innerLineY, dirToInner, '#fbbf24');
+                drawHArrowHead(shellInnerSX, innerLineY, -dirToInner, pal.inner);
+                drawHArrowHead(cogSX, innerLineY, dirToInner, pal.inner);
             }
-            ctx2.fillStyle = '#fbbf24'; ctx2.font = `bold ${dimFontSize}px 'JetBrains Mono', monospace`;
-            ctx2.textAlign = 'center'; ctx2.textBaseline = 'top';
-            ctx2.shadowColor = 'rgba(0,0,0,0.95)'; ctx2.shadowBlur = 6;
             const innerMidX = (cogSX + shellInnerSX) / 2;
-            ctx2.fillText(`INNER ${distInner.toFixed(2)}m`, innerMidX, innerLineY + 7 * zoom);
-            ctx2.shadowBlur = 0;
+            drawLabelBadge(`INNER ${distInner.toFixed(2)}m`, innerMidX, innerLineY + 7 * zoom, pal.inner, 'top');
             ctx2.restore();
 
-            // ── Draw CoG Icon ──
+            // ── Draw CoG Icon (high-contrast complementary color with dark halo) ──
             ctx2.save();
             const r = Math.max(8, Math.round(13 * zoom));
             ctx2.beginPath(); ctx2.arc(cogSX, cogSY, r, 0, Math.PI * 2);
-            ctx2.strokeStyle = '#ef4444'; ctx2.lineWidth = 2.5; ctx2.stroke();
-            ctx2.beginPath(); ctx2.arc(cogSX, cogSY, r * 0.28, 0, Math.PI * 2);
-            ctx2.fillStyle = '#ef4444'; ctx2.fill();
-            ctx2.strokeStyle = '#ef4444'; ctx2.lineWidth = 1.8;
+            ctx2.strokeStyle = 'rgba(3, 7, 18, 0.9)'; ctx2.lineWidth = 5; ctx2.stroke();
+            ctx2.strokeStyle = pal.cog; ctx2.lineWidth = 2.5; ctx2.stroke();
+            ctx2.beginPath(); ctx2.arc(cogSX, cogSY, r * 0.3, 0, Math.PI * 2);
+            ctx2.fillStyle = pal.cog; ctx2.fill();
+            ctx2.strokeStyle = 'rgba(3, 7, 18, 0.9)'; ctx2.lineWidth = 4;
+            ctx2.beginPath(); ctx2.moveTo(cogSX - r * 1.5, cogSY); ctx2.lineTo(cogSX + r * 1.5, cogSY); ctx2.stroke();
+            ctx2.beginPath(); ctx2.moveTo(cogSX, cogSY - r * 1.5); ctx2.lineTo(cogSX, cogSY + r * 1.5); ctx2.stroke();
+            ctx2.strokeStyle = pal.cog; ctx2.lineWidth = 1.8;
             ctx2.beginPath(); ctx2.moveTo(cogSX - r * 1.5, cogSY); ctx2.lineTo(cogSX + r * 1.5, cogSY); ctx2.stroke();
             ctx2.beginPath(); ctx2.moveTo(cogSX, cogSY - r * 1.5); ctx2.lineTo(cogSX, cogSY + r * 1.5); ctx2.stroke();
             const triSize = Math.max(5, Math.round(7 * zoom));
@@ -4673,14 +4733,15 @@
             ctx2.moveTo(cogSX, cogSY + r + triSize * 1.4);
             ctx2.lineTo(cogSX - triSize * 0.7, cogSY + r + 1);
             ctx2.lineTo(cogSX + triSize * 0.7, cogSY + r + 1);
-            ctx2.closePath(); ctx2.fillStyle = '#ef4444'; ctx2.fill();
+            ctx2.closePath(); ctx2.fillStyle = pal.cog; ctx2.fill();
             const cogFontSize = Math.max(9, Math.round(11 * zoom));
-            ctx2.fillStyle = '#ef4444'; ctx2.font = `bold ${cogFontSize}px Outfit`;
+            ctx2.font = `bold ${cogFontSize}px Outfit`;
             ctx2.textAlign = 'left'; ctx2.textBaseline = 'middle';
-            ctx2.shadowColor = 'rgba(0,0,0,0.9)'; ctx2.shadowBlur = 4;
             const cogTag = lockedCargo ? `CoG [${lockedCargo.displayLabel || '?'}]` : 'CoG';
+            ctx2.strokeStyle = 'rgba(3, 7, 18, 0.95)'; ctx2.lineWidth = 3.5;
+            ctx2.strokeText(cogTag, cogSX + r * 1.6, cogSY - r * 0.7);
+            ctx2.fillStyle = pal.cog;
             ctx2.fillText(cogTag, cogSX + r * 1.6, cogSY - r * 0.7);
-            ctx2.shadowBlur = 0;
             ctx2.restore();
         }
 
