@@ -1425,28 +1425,44 @@
 
             <!-- Shell Distance Panel (overlay, bottom of 2D canvas) -->
             <div id="shellDistPanel" style="display:none; position:absolute; bottom:16px; left:50%; transform:translateX(-50%);
-                background:rgba(15,23,42,0.92); border:1.5px solid #a855f7; border-radius:14px; padding:12px 24px;
-                gap:20px; align-items:center; z-index:200; backdrop-filter:blur(10px);
-                box-shadow:0 8px 32px rgba(168,85,247,0.3); flex-wrap:wrap; justify-content:center;">
-                <span style="color:#a855f7; font-weight:700; font-size:13px; letter-spacing:1px;">⚓ SEA SIDE</span>
-                <div style="display:flex; gap:8px;">
-                    <button id="shellSidePS" onclick="setShellSide('PS')"
-                        style="padding:6px 18px; border-radius:8px; border:1.5px solid #a855f7; background:rgba(168,85,247,0.3);
-                        color:#a855f7; font-weight:700; font-size:12px; cursor:pointer; transition:all 0.2s;"
-                        class="active">PORT SIDE (PS)</button>
-                    <button id="shellSideSB" onclick="setShellSide('SB')"
-                        style="padding:6px 18px; border-radius:8px; border:1.5px solid #38bdf8; background:transparent;
-                        color:#38bdf8; font-weight:700; font-size:12px; cursor:pointer; transition:all 0.2s;">STAR BOARD (SB)</button>
+                background:rgba(15,23,42,0.95); border:1.5px solid #a855f7; border-radius:14px; padding:10px 20px;
+                gap:14px; align-items:center; z-index:200; backdrop-filter:blur(10px);
+                box-shadow:0 8px 32px rgba(168,85,247,0.35); flex-wrap:wrap; justify-content:center; min-width:720px;">
+
+                <!-- Row 1: Sea Side + Shell Thickness -->
+                <div style="display:flex; gap:14px; align-items:center; width:100%; justify-content:center; flex-wrap:wrap;">
+                    <span style="color:#a855f7; font-weight:700; font-size:12px; letter-spacing:1px; white-space:nowrap;">⚓ SEA SIDE</span>
+                    <div style="display:flex; gap:6px;">
+                        <button id="shellSidePS" onclick="setShellSide('PS')"
+                            style="padding:5px 14px; border-radius:7px; border:1.5px solid #a855f7; background:rgba(168,85,247,0.4);
+                            color:#a855f7; font-weight:700; font-size:11px; cursor:pointer; transition:all 0.2s;">PORT SIDE (PS)</button>
+                        <button id="shellSideSB" onclick="setShellSide('SB')"
+                            style="padding:5px 14px; border-radius:7px; border:1.5px solid #38bdf8; background:transparent;
+                            color:#38bdf8; font-weight:700; font-size:11px; cursor:pointer; transition:all 0.2s;">STAR BOARD (SB)</button>
+                    </div>
+                    <span style="color:#9ca3af; font-weight:600; font-size:11px; white-space:nowrap; margin-left:6px;">SHELL THICKNESS</span>
+                    <div style="display:flex; align-items:center; gap:5px;">
+                        <input type="number" id="shellThicknessInput" value="1.0" min="0.1" step="0.1"
+                            onchange="setShellThickness(this.value)"
+                            style="width:60px; padding:4px 6px; border-radius:6px; border:1.5px solid #a855f7;
+                            background:rgba(0,0,0,0.5); color:#f3f4f6; font-size:12px; font-weight:700; text-align:center;" />
+                        <span style="color:#9ca3af; font-size:11px;">m</span>
+                    </div>
+                    <div style="width:1px; height:24px; background:rgba(168,85,247,0.3);"></div>
+                    <!-- BBK Lock -->
+                    <span style="color:#fbbf24; font-weight:700; font-size:12px; letter-spacing:1px; white-space:nowrap;">📌 LOCK CoG → BBK</span>
+                    <select id="shellCogLockSelect" onchange="setCogLockBBK(this.value)"
+                        style="padding:5px 10px; border-radius:7px; border:1.5px solid #fbbf24; background:rgba(0,0,0,0.6);
+                        color:#fbbf24; font-size:11px; font-weight:700; cursor:pointer; min-width:140px;">
+                        <option value="">— FREE (click to place) —</option>
+                    </select>
                 </div>
-                <span style="color:#9ca3af; font-weight:600; font-size:12px; margin-left:8px;">SHELL THICKNESS</span>
-                <div style="display:flex; align-items:center; gap:8px;">
-                    <input type="number" id="shellThicknessInput" value="1.0" min="0.1" step="0.1"
-                        onchange="setShellThickness(this.value)"
-                        style="width:70px; padding:5px 8px; border-radius:7px; border:1.5px solid #a855f7;
-                        background:rgba(0,0,0,0.5); color:#f3f4f6; font-size:13px; font-weight:700; text-align:center;" />
-                    <span style="color:#9ca3af; font-size:12px;">m</span>
+
+                <!-- Row 2: Status / hint -->
+                <div style="display:flex; gap:16px; align-items:center; justify-content:center; width:100%;">
+                    <span style="color:#ef4444; font-size:10px; opacity:0.8;">★ FREE mode: left-click canvas to place CoG</span>
+                    <span id="shellCogInfo" style="color:#fbbf24; font-size:10px; font-weight:600; opacity:0.9;"></span>
                 </div>
-                <span style="color:#ef4444; font-size:11px; opacity:0.8;">★ Left-click canvas to move CoG</span>
             </div>
 
             <div id="fc-container">
@@ -1816,7 +1832,7 @@
             isFREditMode: false, hiddenFRs: [], isRotateMode: false,
             frBedH: 0.70, slotH: 2.89, frGap: 0.0, frColor: '#b91c1c', frEdgeColor: '#ef4444', frType: '40',
             showShellDist: false, shellSide: 'PS', shellThickness: 1.0,
-            cogOffsetX: null, cogOffsetZ: null
+            cogOffsetX: null, cogOffsetZ: null, cogLockBBK: null
         };
 
         const LASH_MSL_MAP = {
@@ -1944,7 +1960,65 @@
                 // Reset CoG override when turning on
                 state.cogOffsetX = null;
                 state.cogOffsetZ = null;
+                refreshCogLockDropdown();
             }
+            uiUpdate();
+        }
+
+        function refreshCogLockDropdown() {
+            const sel = document.getElementById('shellCogLockSelect');
+            if (!sel) return;
+            const prevVal = state.cogLockBBK ? String(state.cogLockBBK) : '';
+            const sig = cargosData.map((c, idx) => `${c.id}:${c.displayLabel || idx + 1}:${c.L}x${c.W}x${c.H}:${c.wt}`).join('|');
+            if (sel.dataset.sig !== sig) {
+                sel.dataset.sig = sig;
+                sel.innerHTML = '<option value="">— FREE (Weighted / Click) —</option>';
+                cargosData.forEach((c, idx) => {
+                    const opt = document.createElement('option');
+                    opt.value = String(c.id);
+                    const lbl = c.displayLabel || `${idx + 1}`;
+                    opt.textContent = `[${lbl}] ${c.L}x${c.W}x${c.H}m (${c.wt}t)`;
+                    sel.appendChild(opt);
+                });
+            }
+            const found = cargosData.some(c => String(c.id) === prevVal);
+            if (prevVal && !found) {
+                state.cogLockBBK = null;
+                sel.value = '';
+            } else {
+                sel.value = prevVal;
+            }
+            updateShellCogInfoText();
+        }
+
+        function updateShellCogInfoText() {
+            const info = document.getElementById('shellCogInfo');
+            if (!info) return;
+            if (state.cogLockBBK) {
+                const locked = cargosData.find(c => String(c.id) === String(state.cogLockBBK));
+                if (locked) {
+                    const lbl = locked.displayLabel || '?';
+                    info.textContent = `🔒 Locked to [${lbl}] Center`;
+                    info.style.color = '#fbbf24';
+                    return;
+                }
+            }
+            if (state.cogOffsetX !== null && state.cogOffsetZ !== null) {
+                info.textContent = '📍 Custom CoG Position';
+                info.style.color = '#ef4444';
+            } else {
+                info.textContent = '⚖ Auto Weighted CoG';
+                info.style.color = '#10b981';
+            }
+        }
+
+        function setCogLockBBK(val) {
+            state.cogLockBBK = val ? String(val) : null;
+            if (state.cogLockBBK) {
+                state.cogOffsetX = null;
+                state.cogOffsetZ = null;
+            }
+            updateShellCogInfoText();
             uiUpdate();
         }
 
@@ -2160,6 +2234,7 @@
                     if (Math.abs(tgtZ) < SNAP_DIST) { tgtZ = 0; snappedZ = true; drawSnapLine(new THREE.Vector3(-50, 0, 0), new THREE.Vector3(50, 0, 0)); }
 
                     const LInfo = getLayout();
+            if (state.showShellDist) refreshCogLockDropdown();
                     const frLeft = -FR_SPEC.L / 2; const frRight = FR_SPEC.L / 2;
                     const frTop = -(LInfo.totalWid) / 2;
                     const frBottom = (LInfo.totalWid) / 2;
@@ -2501,6 +2576,7 @@
             saveSystem();
 
             const LInfo = getLayout();
+            if (state.showShellDist) refreshCogLockDropdown();
 
             document.getElementById('frNum').textContent = LInfo.frCount;
             document.getElementById('disp-total').textContent = `${LInfo.totalLen.toFixed(2)} x ${LInfo.totalWid.toFixed(2)} m`;
@@ -3890,6 +3966,7 @@
 
             const rect = cv2.getBoundingClientRect();
             const LInfo = getLayout();
+            if (state.showShellDist) refreshCogLockDropdown();
             const { scale, ox, oy } = get2DParams(rect.width, rect.height, LInfo);
 
             const mx = e.clientX - rect.left;
@@ -3917,9 +3994,10 @@
                     }
                 }
 
-                if (!hitCargo) {
+                if (!hitCargo && !state.cogLockBBK) {
                     state.cogOffsetX = clickWorldX;
                     state.cogOffsetZ = clickWorldZ;
+                    updateShellCogInfoText();
                     uiUpdate();
                     return;
                 }
@@ -4015,6 +4093,7 @@
             if (!isDragging2D || dragObj2DIdx === -1) return;
             const rect = cv2.getBoundingClientRect();
             const LInfo = getLayout();
+            if (state.showShellDist) refreshCogLockDropdown();
             const { scale, ox, oy } = get2DParams(rect.width, rect.height, LInfo);
 
             const mx = e.clientX - rect.left;
@@ -4126,6 +4205,7 @@
 
             const rect = cv2.getBoundingClientRect();
             const LInfo = getLayout();
+            if (state.showShellDist) refreshCogLockDropdown();
             const { scale, ox, oy } = get2DParams(rect.width, rect.height, LInfo);
 
             const mx = e.clientX - rect.left;
@@ -4150,7 +4230,7 @@
                     if (mx >= scX - sw / 2 && mx <= scX + sw / 2 && my >= scY - sh / 2 && my <= scY + sh / 2) { hit = true; break; }
                 }
             }
-            cv2.style.cursor = hit ? 'grab' : (state.showShellDist ? 'crosshair' : 'default');
+            cv2.style.cursor = hit ? 'grab' : (state.showShellDist && !state.cogLockBBK ? 'crosshair' : 'default');
         });
 
         window.addEventListener('keydown', e => {
@@ -4435,42 +4515,44 @@
 
             // ── Compute BBK CoG in world coordinates ──
             let cogX = 0, cogZ = 0;
-            if (L.cargos.length > 0 && L.totalWt > 0) {
+            const lockedCargo = state.cogLockBBK
+                ? L.cargos.find(c => String(c.id) === String(state.cogLockBBK))
+                : null;
+
+            if (lockedCargo) {
+                cogX = lockedCargo.x;
+                cogZ = lockedCargo.z;
+            } else if (state.cogOffsetX !== null && state.cogOffsetZ !== null) {
+                cogX = state.cogOffsetX;
+                cogZ = state.cogOffsetZ;
+            } else if (L.cargos.length > 0 && L.totalWt > 0) {
                 L.cargos.forEach(c => { cogX += c.x * c.wt; cogZ += c.z * c.wt; });
                 cogX /= L.totalWt; cogZ /= L.totalWt;
             }
-            // Allow user override
-            if (state.cogOffsetX !== null) cogX = state.cogOffsetX;
-            if (state.cogOffsetZ !== null) cogZ = state.cogOffsetZ;
 
             const shellT = state.shellThickness || 1.0;
             const halfWid = L.totalWid / 2;
 
             // Ship shell is on Port (+Z) or Starboard (-Z) side
             const isPS = state.shellSide === 'PS';
-            // Outer shell edge is beyond the FR boundary
-            // PS: outer = +halfWid + extra (but we show wall at the FR edge extended by user offset)
-            // We define: shellOuter (further from center), shellInner (facing cargo)
-            // For simplicity: shell outer face at ±(halfWid + shellT), shell inner face at ±halfWid
             const signZ = isPS ? 1 : -1; // PS is +Z direction, SB is -Z
 
             // Shell wall Z coords in world space
-            const shellInnerZ = signZ * halfWid;         // inner face of shell plate
+            const shellInnerZ = signZ * halfWid;          // inner face of shell plate
             const shellOuterZ = signZ * (halfWid + shellT); // outer face
 
-            // Convert world Z to screen X (since canvas is rotated 90°: screenX = ox - worldZ*scale)
+            // Convert world Z to screen X (canvas is rotated 90°: screenX = ox - worldZ*scale)
             const shellInnerSX = ox - shellInnerZ * scale;
             const shellOuterSX = ox - shellOuterZ * scale;
             // FR top/bottom in screen Y (worldX → screenY = oy + worldX*scale)
-            const frTopSY  = oy - (L.totalLen / 2) * scale;
-            const frBotSY  = oy + (L.totalLen / 2) * scale;
+            const frTopSY = oy - (L.totalLen / 2) * scale;
+            const frBotSY = oy + (L.totalLen / 2) * scale;
 
             // ── Draw Shell plate ──
             ctx2.save();
-            // Shell fill
             const shellFillClr = isPS ? 'rgba(168,85,247,0.25)' : 'rgba(56,189,248,0.25)';
             const shellStrokeClr = isPS ? '#a855f7' : '#38bdf8';
-            const wallLeft  = Math.min(shellInnerSX, shellOuterSX);
+            const wallLeft = Math.min(shellInnerSX, shellOuterSX);
             const wallRight = Math.max(shellInnerSX, shellOuterSX);
             ctx2.fillStyle = shellFillClr;
             ctx2.fillRect(wallLeft, frTopSY, wallRight - wallLeft, frBotSY - frTopSY);
@@ -4479,102 +4561,103 @@
             ctx2.setLineDash([]);
             ctx2.strokeRect(wallLeft, frTopSY, wallRight - wallLeft, frBotSY - frTopSY);
 
-            // Shell label (vertical on screen)
-            const shellLabelFontSize = Math.max(10, Math.min(28, Math.round(13 * zoom)));
+            // Shell name & thickness at the BOTTOM of the Shell (never overlapping PORT SIDE / STAR BOARD)
+            const shellMidSX = (shellInnerSX + shellOuterSX) / 2;
+            const shellLabelFontSize = Math.max(10, Math.min(24, Math.round(12 * zoom)));
             ctx2.fillStyle = shellStrokeClr;
             ctx2.font = `bold ${shellLabelFontSize}px Outfit`;
-            ctx2.textAlign = 'center'; ctx2.textBaseline = 'middle';
-            const shellMidSX = (shellInnerSX + shellOuterSX) / 2;
-            const shellMidSY = (frTopSY + frBotSY) / 2;
-            ctx2.save();
-            ctx2.translate(shellMidSX, shellMidSY);
-            ctx2.rotate(-Math.PI / 2);
-            ctx2.fillText(`SHELL (${shellT.toFixed(1)}m)`, 0, 0);
-            ctx2.restore();
-            ctx2.restore();
-
-            // ── CoG position in screen space (canvas is rotated, so worldX→screenY, worldZ→screenX) ──
-            const cogSX = ox - cogZ * scale;
-            const cogSY = oy + cogX * scale;
-
-            // ── Draw distance lines from CoG to shell inner/outer ──
-            const distInner = Math.abs(cogZ - shellInnerZ);
-            const distOuter = Math.abs(cogZ - shellOuterZ);
-
-            // Line to inner face
-            ctx2.save();
-            ctx2.strokeStyle = '#fbbf24'; ctx2.lineWidth = 2; ctx2.setLineDash([8, 5]);
-            ctx2.beginPath(); ctx2.moveTo(cogSX, cogSY); ctx2.lineTo(shellInnerSX, cogSY); ctx2.stroke();
-            ctx2.setLineDash([]);
-            // Arrow tips
-            [[cogSX, shellInnerSX], [shellOuterSX, cogSX]].forEach(() => {}); // skip, we draw labels
-            // Label (inner)
-            const dimFontSize = Math.max(10, Math.min(36, Math.round(13 * zoom)));
-            ctx2.fillStyle = '#fbbf24'; ctx2.font = `bold ${dimFontSize}px 'JetBrains Mono', monospace`;
-            ctx2.textAlign = 'center'; ctx2.textBaseline = 'middle';
+            ctx2.textAlign = 'center'; ctx2.textBaseline = 'top';
             ctx2.shadowColor = 'rgba(0,0,0,0.9)'; ctx2.shadowBlur = 5;
-            const innerMidX = (cogSX + shellInnerSX) / 2;
-            ctx2.save(); ctx2.translate(innerMidX, cogSY - 18 * zoom); ctx2.rotate(-Math.PI / 2);
-            ctx2.fillText(`${distInner.toFixed(2)}m`, 0, 0); ctx2.restore();
+            ctx2.fillText(`SHELL (${shellT.toFixed(1)}m)`, shellMidSX, frBotSY + 10 * zoom);
+            ctx2.fillText(isPS ? '◀ PORT SHELL' : 'STARBOARD SHELL ▶', shellMidSX, frBotSY + (14 + shellLabelFontSize) * zoom);
             ctx2.shadowBlur = 0;
             ctx2.restore();
 
-            // Line to outer face
+            // ── CoG position in screen space ──
+            const cogSX = ox - cogZ * scale;
+            const cogSY = oy + cogX * scale;
+
+            // ── Draw distance lines from CoG to shell outer (direct) & inner (offset below) ──
+            const distInner = Math.abs(cogZ - shellInnerZ);
+            const distOuter = Math.abs(cogZ - shellOuterZ);
+            const dimFontSize = Math.max(10, Math.min(28, Math.round(12 * zoom)));
+
+            const drawHArrowHead = (x, y, dir, clr) => {
+                const sz = Math.max(5, 7 * zoom);
+                ctx2.fillStyle = clr;
+                ctx2.beginPath();
+                ctx2.moveTo(x, y);
+                ctx2.lineTo(x + dir * sz, y - sz * 0.55);
+                ctx2.lineTo(x + dir * sz, y + sz * 0.55);
+                ctx2.closePath();
+                ctx2.fill();
+            };
+
+            // 1) OUTER face distance — directly connected to CoG at cogSY
             ctx2.save();
-            ctx2.strokeStyle = '#f97316'; ctx2.lineWidth = 2; ctx2.setLineDash([6, 4]);
+            ctx2.strokeStyle = '#f97316'; ctx2.lineWidth = 2; ctx2.setLineDash([7, 4]);
             ctx2.beginPath(); ctx2.moveTo(cogSX, cogSY); ctx2.lineTo(shellOuterSX, cogSY); ctx2.stroke();
             ctx2.setLineDash([]);
+            if (Math.abs(shellOuterSX - cogSX) > 12) {
+                const dirToOuter = shellOuterSX > cogSX ? 1 : -1;
+                drawHArrowHead(shellOuterSX, cogSY, -dirToOuter, '#f97316');
+                drawHArrowHead(cogSX, cogSY, dirToOuter, '#f97316');
+            }
             ctx2.fillStyle = '#f97316'; ctx2.font = `bold ${dimFontSize}px 'JetBrains Mono', monospace`;
-            ctx2.textAlign = 'center'; ctx2.textBaseline = 'middle';
-            ctx2.shadowColor = 'rgba(0,0,0,0.9)'; ctx2.shadowBlur = 5;
+            ctx2.textAlign = 'center'; ctx2.textBaseline = 'bottom';
+            ctx2.shadowColor = 'rgba(0,0,0,0.95)'; ctx2.shadowBlur = 6;
             const outerMidX = (cogSX + shellOuterSX) / 2;
-            ctx2.save(); ctx2.translate(outerMidX, cogSY + 20 * zoom); ctx2.rotate(-Math.PI / 2);
-            ctx2.fillText(`${distOuter.toFixed(2)}m`, 0, 0); ctx2.restore();
+            ctx2.fillText(`OUTER ${distOuter.toFixed(2)}m`, outerMidX, cogSY - 8 * zoom);
+            ctx2.shadowBlur = 0;
+            ctx2.restore();
+
+            // 2) INNER face distance — offset below CoG so it never overlaps the outer line
+            const innerLineY = cogSY + 38 * zoom;
+            ctx2.save();
+            // Vertical extension lines from CoG and Inner Shell face down to innerLineY
+            ctx2.strokeStyle = 'rgba(251,191,36,0.55)'; ctx2.lineWidth = 1.2; ctx2.setLineDash([3, 3]);
+            ctx2.beginPath(); ctx2.moveTo(cogSX, cogSY); ctx2.lineTo(cogSX, innerLineY + 6 * zoom); ctx2.stroke();
+            ctx2.beginPath(); ctx2.moveTo(shellInnerSX, cogSY); ctx2.lineTo(shellInnerSX, innerLineY + 6 * zoom); ctx2.stroke();
+
+            // Horizontal inner distance line
+            ctx2.strokeStyle = '#fbbf24'; ctx2.lineWidth = 2; ctx2.setLineDash([7, 4]);
+            ctx2.beginPath(); ctx2.moveTo(cogSX, innerLineY); ctx2.lineTo(shellInnerSX, innerLineY); ctx2.stroke();
+            ctx2.setLineDash([]);
+            if (Math.abs(shellInnerSX - cogSX) > 12) {
+                const dirToInner = shellInnerSX > cogSX ? 1 : -1;
+                drawHArrowHead(shellInnerSX, innerLineY, -dirToInner, '#fbbf24');
+                drawHArrowHead(cogSX, innerLineY, dirToInner, '#fbbf24');
+            }
+            ctx2.fillStyle = '#fbbf24'; ctx2.font = `bold ${dimFontSize}px 'JetBrains Mono', monospace`;
+            ctx2.textAlign = 'center'; ctx2.textBaseline = 'top';
+            ctx2.shadowColor = 'rgba(0,0,0,0.95)'; ctx2.shadowBlur = 6;
+            const innerMidX = (cogSX + shellInnerSX) / 2;
+            ctx2.fillText(`INNER ${distInner.toFixed(2)}m`, innerMidX, innerLineY + 7 * zoom);
             ctx2.shadowBlur = 0;
             ctx2.restore();
 
             // ── Draw CoG Icon ──
             ctx2.save();
-            const r = Math.max(8, Math.round(14 * zoom));
-            // Crosshair outer ring
+            const r = Math.max(8, Math.round(13 * zoom));
             ctx2.beginPath(); ctx2.arc(cogSX, cogSY, r, 0, Math.PI * 2);
             ctx2.strokeStyle = '#ef4444'; ctx2.lineWidth = 2.5; ctx2.stroke();
-            // Inner filled circle
             ctx2.beginPath(); ctx2.arc(cogSX, cogSY, r * 0.28, 0, Math.PI * 2);
             ctx2.fillStyle = '#ef4444'; ctx2.fill();
-            // Cross lines
             ctx2.strokeStyle = '#ef4444'; ctx2.lineWidth = 1.8;
             ctx2.beginPath(); ctx2.moveTo(cogSX - r * 1.5, cogSY); ctx2.lineTo(cogSX + r * 1.5, cogSY); ctx2.stroke();
             ctx2.beginPath(); ctx2.moveTo(cogSX, cogSY - r * 1.5); ctx2.lineTo(cogSX, cogSY + r * 1.5); ctx2.stroke();
-            // Triangle marker below
-            const triSize = Math.max(6, Math.round(8 * zoom));
+            const triSize = Math.max(5, Math.round(7 * zoom));
             ctx2.beginPath();
             ctx2.moveTo(cogSX, cogSY + r + triSize * 1.4);
             ctx2.lineTo(cogSX - triSize * 0.7, cogSY + r + 1);
             ctx2.lineTo(cogSX + triSize * 0.7, cogSY + r + 1);
             ctx2.closePath(); ctx2.fillStyle = '#ef4444'; ctx2.fill();
-            // "CoG" label
             const cogFontSize = Math.max(9, Math.round(11 * zoom));
             ctx2.fillStyle = '#ef4444'; ctx2.font = `bold ${cogFontSize}px Outfit`;
             ctx2.textAlign = 'left'; ctx2.textBaseline = 'middle';
             ctx2.shadowColor = 'rgba(0,0,0,0.9)'; ctx2.shadowBlur = 4;
-            ctx2.fillText('CoG', cogSX + r * 1.6, cogSY - r * 0.7);
-            ctx2.shadowBlur = 0;
-            ctx2.restore();
-
-            // ── Shell side label ──
-            ctx2.save();
-            const sideLabelFontSize = Math.max(11, Math.min(32, Math.round(14 * zoom)));
-            ctx2.font = `bold ${sideLabelFontSize}px Outfit`;
-            ctx2.textAlign = 'center'; ctx2.textBaseline = 'middle';
-            ctx2.fillStyle = shellStrokeClr;
-            ctx2.shadowColor = 'rgba(0,0,0,0.9)'; ctx2.shadowBlur = 5;
-            const sideX = isPS ? shellOuterSX - 30 * zoom : shellOuterSX + 30 * zoom;
-            ctx2.save();
-            ctx2.translate(sideX, (frTopSY + frBotSY) / 2);
-            ctx2.rotate(-Math.PI / 2);
-            ctx2.fillText(isPS ? '◀ PORT SHELL' : 'STARBOARD SHELL ▶', 0, 0);
-            ctx2.restore();
+            const cogTag = lockedCargo ? `CoG [${lockedCargo.displayLabel || '?'}]` : 'CoG';
+            ctx2.fillText(cogTag, cogSX + r * 1.6, cogSY - r * 0.7);
             ctx2.shadowBlur = 0;
             ctx2.restore();
         }
