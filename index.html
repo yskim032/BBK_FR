@@ -1449,18 +1449,24 @@
                         <span style="color:#9ca3af; font-size:11px;">m</span>
                     </div>
                     <div style="width:1px; height:24px; background:rgba(168,85,247,0.3);"></div>
-                    <!-- BBK Lock -->
-                    <span style="color:#fbbf24; font-weight:700; font-size:12px; letter-spacing:1px; white-space:nowrap;">📌 LOCK CoG → BBK</span>
+                    <!-- BBK Target + Lock Checkbox -->
+                    <span style="color:#fbbf24; font-weight:700; font-size:12px; letter-spacing:1px; white-space:nowrap;">📌 BBK</span>
                     <select id="shellCogLockSelect" onchange="setCogLockBBK(this.value)"
                         style="padding:5px 10px; border-radius:7px; border:1.5px solid #fbbf24; background:rgba(0,0,0,0.6);
                         color:#fbbf24; font-size:11px; font-weight:700; cursor:pointer; min-width:140px;">
-                        <option value="">— FREE (click to place) —</option>
+                        <option value="">— FREE (Weighted) —</option>
                     </select>
+                    <label style="display:flex; align-items:center; gap:6px; cursor:pointer; padding:4px 10px; border-radius:7px;
+                        border:1.5px solid rgba(239,68,68,0.5); background:rgba(239,68,68,0.1); user-select:none;">
+                        <input type="checkbox" id="shellBBKLockChk" onchange="toggleBBKLock(this.checked)"
+                            style="width:14px; height:14px; accent-color:#ef4444; cursor:pointer;" />
+                        <span style="color:#fca5a5; font-size:11px; font-weight:700; white-space:nowrap;">🔒 LOCK BBK</span>
+                    </label>
                 </div>
 
                 <!-- Row 2: Status / hint -->
                 <div style="display:flex; gap:16px; align-items:center; justify-content:center; width:100%;">
-                    <span style="color:#ef4444; font-size:10px; opacity:0.8;">★ FREE mode: left-click canvas to place CoG</span>
+                    <span id="shellHintText" style="color:#94a3b8; font-size:10px;">★ Left-click empty space to move CoG (Check LOCK BBK to move CoG over BBK)</span>
                     <span id="shellCogInfo" style="color:#fbbf24; font-size:10px; font-weight:600; opacity:0.9;"></span>
                 </div>
             </div>
@@ -1832,7 +1838,7 @@
             isFREditMode: false, hiddenFRs: [], isRotateMode: false,
             frBedH: 0.70, slotH: 2.89, frGap: 0.0, frColor: '#b91c1c', frEdgeColor: '#ef4444', frType: '40',
             showShellDist: false, shellSide: 'PS', shellThickness: 1.0,
-            cogOffsetX: null, cogOffsetZ: null, cogLockBBK: null
+            cogOffsetX: null, cogOffsetZ: null, cogLockBBK: null, isBBKLocked: false
         };
 
         const LASH_MSL_MAP = {
@@ -1972,9 +1978,27 @@
                 sbBtn.style.background = side === 'SB' ? 'rgba(56,189,248,0.4)' : 'transparent';
                 sbBtn.style.boxShadow = side === 'SB' ? '0 0 10px rgba(56,189,248,0.4)' : 'none';
             }
+            const lockChk = document.getElementById('shellBBKLockChk');
+            if (lockChk) lockChk.checked = !!state.isBBKLocked;
+            const hint = document.getElementById('shellHintText');
+            if (hint) {
+                if (state.isBBKLocked) {
+                    hint.textContent = '🔒 BBK Locked — Left-click or drag anywhere (even on BBK) to move CoG only';
+                    hint.style.color = '#fca5a5';
+                } else {
+                    hint.textContent = '★ Left-click empty space to move CoG (Check LOCK BBK to move CoG over BBK)';
+                    hint.style.color = '#94a3b8';
+                }
+            }
             if (state.showShellDist) refreshCogLockDropdown();
         }
         syncShellDistUI();
+
+        function toggleBBKLock(checked) {
+            state.isBBKLocked = !!checked;
+            syncShellDistUI();
+            uiUpdate();
+        }
 
         function toggleShellDist() {
             state.showShellDist = !state.showShellDist;
@@ -2016,22 +2040,22 @@
         function updateShellCogInfoText() {
             const info = document.getElementById('shellCogInfo');
             if (!info) return;
+            if (state.cogOffsetX !== null && state.cogOffsetZ !== null) {
+                info.textContent = `📍 Custom CoG (${state.cogOffsetX.toFixed(2)}, ${state.cogOffsetZ.toFixed(2)})`;
+                info.style.color = '#ef4444';
+                return;
+            }
             if (state.cogLockBBK) {
                 const locked = cargosData.find(c => String(c.id) === String(state.cogLockBBK));
                 if (locked) {
                     const lbl = locked.displayLabel || '?';
-                    info.textContent = `🔒 Locked to [${lbl}] Center`;
+                    info.textContent = `📌 Centered on [${lbl}]`;
                     info.style.color = '#fbbf24';
                     return;
                 }
             }
-            if (state.cogOffsetX !== null && state.cogOffsetZ !== null) {
-                info.textContent = '📍 Custom CoG Position';
-                info.style.color = '#ef4444';
-            } else {
-                info.textContent = '⚖ Auto Weighted CoG';
-                info.style.color = '#10b981';
-            }
+            info.textContent = '⚖ Auto Weighted CoG';
+            info.style.color = '#10b981';
         }
 
         function setCogLockBBK(val) {
@@ -3967,6 +3991,7 @@
         let dragObj2DIdx = -1;
         let dragOffset2D = { x: 0, z: 0 };
         let isDragging2D = false;
+        let isDraggingCoG2D = false;
         let isPanning2D = false;
         let panStart2D = { x: 0, y: 0 };
         let panOffsetStart2D = { x: 0, y: 0 };
@@ -4000,9 +4025,17 @@
                 const clickWorldX = (my - oy) / scale;
                 const clickWorldZ = -(mx - ox) / scale;
 
-                // Check if click is near existing CoG icon (within 20px) → allow dragging
-                // For simplicity, any left-click sets CoG to that position when shell mode is on
-                // But only if NOT hitting a cargo (let cargo drag take priority)
+                if (state.isBBKLocked) {
+                    // BBK is locked: anywhere on canvas (including on top of BBK) moves CoG only
+                    state.cogOffsetX = clickWorldX;
+                    state.cogOffsetZ = clickWorldZ;
+                    isDraggingCoG2D = true;
+                    updateShellCogInfoText();
+                    uiUpdate();
+                    return;
+                }
+
+                // BBK not locked: let cargo drag take priority when clicking on a BBK
                 let hitCargo = false;
                 for (let i = cargosData.length - 1; i >= 0; i--) {
                     const c = cargosData[i];
@@ -4016,9 +4049,10 @@
                     }
                 }
 
-                if (!hitCargo && !state.cogLockBBK) {
+                if (!hitCargo) {
                     state.cogOffsetX = clickWorldX;
                     state.cogOffsetZ = clickWorldZ;
+                    isDraggingCoG2D = true;
                     updateShellCogInfoText();
                     uiUpdate();
                     return;
@@ -4102,6 +4136,18 @@
         });
 
         cv2.addEventListener('pointermove', e => {
+            if (isDraggingCoG2D) {
+                const rect = cv2.getBoundingClientRect();
+                const LInfo = getLayout();
+                const { scale, ox, oy } = get2DParams(rect.width, rect.height, LInfo);
+                const mx = e.clientX - rect.left;
+                const my = e.clientY - rect.top;
+                state.cogOffsetX = (my - oy) / scale;
+                state.cogOffsetZ = -(mx - ox) / scale;
+                updateShellCogInfoText();
+                uiUpdate();
+                return;
+            }
             if (isPanning2D) {
                 const dx = e.clientX - panStart2D.x;
                 const dy = e.clientY - panStart2D.y;
@@ -4200,6 +4246,12 @@
         });
 
         cv2.addEventListener('pointerup', e => {
+            if (isDraggingCoG2D) {
+                isDraggingCoG2D = false;
+                updateShellCogInfoText();
+                uiUpdate();
+                return;
+            }
             if (isPanning2D) {
                 isPanning2D = false;
                 cv2.style.cursor = e.ctrlKey ? 'grab' : 'default';
@@ -4217,11 +4269,15 @@
 
 
         cv2.addEventListener('pointermove', e => {
-            if (isPanning2D || isDragging2D) return;
+            if (isPanning2D || isDragging2D || isDraggingCoG2D) return;
             if (state.view !== '2d' && state.view !== 'split') return;
 
             if (e.ctrlKey) {
                 cv2.style.cursor = 'grab';
+                return;
+            }
+            if (state.showShellDist && state.isBBKLocked) {
+                cv2.style.cursor = 'crosshair';
                 return;
             }
 
@@ -4252,7 +4308,7 @@
                     if (mx >= scX - sw / 2 && mx <= scX + sw / 2 && my >= scY - sh / 2 && my <= scY + sh / 2) { hit = true; break; }
                 }
             }
-            cv2.style.cursor = hit ? 'grab' : (state.showShellDist && !state.cogLockBBK ? 'crosshair' : 'default');
+            cv2.style.cursor = hit ? 'grab' : (state.showShellDist ? 'crosshair' : 'default');
         });
 
         window.addEventListener('keydown', e => {
@@ -4541,12 +4597,12 @@
                 ? L.cargos.find(c => String(c.id) === String(state.cogLockBBK))
                 : null;
 
-            if (lockedCargo) {
-                cogX = lockedCargo.x;
-                cogZ = lockedCargo.z;
-            } else if (state.cogOffsetX !== null && state.cogOffsetZ !== null) {
+            if (state.cogOffsetX !== null && state.cogOffsetZ !== null) {
                 cogX = state.cogOffsetX;
                 cogZ = state.cogOffsetZ;
+            } else if (lockedCargo) {
+                cogX = lockedCargo.x;
+                cogZ = lockedCargo.z;
             } else if (L.cargos.length > 0 && L.totalWt > 0) {
                 L.cargos.forEach(c => { cogX += c.x * c.wt; cogZ += c.z * c.wt; });
                 cogX /= L.totalWt; cogZ /= L.totalWt;
