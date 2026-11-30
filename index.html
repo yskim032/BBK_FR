@@ -1947,21 +1947,43 @@
             uiUpdate();
         }
 
-        function toggleShellDist() {
-            state.showShellDist = !state.showShellDist;
+        function syncShellDistUI() {
             const btn = document.getElementById('btnShellDist');
             if (btn) {
                 btn.innerHTML = `SHELL<br>DIST: ${state.showShellDist ? 'ON' : 'OFF'}`;
                 btn.style.color = state.showShellDist ? '#a855f7' : '#6b7280';
             }
             const panel = document.getElementById('shellDistPanel');
-            if (panel) panel.style.display = state.showShellDist ? 'flex' : 'none';
+            const is2DVisible = (state.view === '2d' || state.view === 'split');
+            if (panel) panel.style.display = (state.showShellDist && is2DVisible) ? 'flex' : 'none';
+
+            const thickInput = document.getElementById('shellThicknessInput');
+            if (thickInput && document.activeElement !== thickInput) {
+                thickInput.value = state.shellThickness || 1.0;
+            }
+            const side = state.shellSide || 'PS';
+            const psBtn = document.getElementById('shellSidePS');
+            const sbBtn = document.getElementById('shellSideSB');
+            if (psBtn) {
+                psBtn.style.background = side === 'PS' ? 'rgba(168,85,247,0.5)' : 'transparent';
+                psBtn.style.boxShadow = side === 'PS' ? '0 0 10px rgba(168,85,247,0.4)' : 'none';
+            }
+            if (sbBtn) {
+                sbBtn.style.background = side === 'SB' ? 'rgba(56,189,248,0.4)' : 'transparent';
+                sbBtn.style.boxShadow = side === 'SB' ? '0 0 10px rgba(56,189,248,0.4)' : 'none';
+            }
+            if (state.showShellDist) refreshCogLockDropdown();
+        }
+        syncShellDistUI();
+
+        function toggleShellDist() {
+            state.showShellDist = !state.showShellDist;
             if (state.showShellDist) {
                 // Reset CoG override when turning on
                 state.cogOffsetX = null;
                 state.cogOffsetZ = null;
-                refreshCogLockDropdown();
             }
+            syncShellDistUI();
             uiUpdate();
         }
 
@@ -2576,7 +2598,7 @@
             saveSystem();
 
             const LInfo = getLayout();
-            if (state.showShellDist) refreshCogLockDropdown();
+            syncShellDistUI();
 
             document.getElementById('frNum').textContent = LInfo.frCount;
             document.getElementById('disp-total').textContent = `${LInfo.totalLen.toFixed(2)} x ${LInfo.totalWid.toFixed(2)} m`;
@@ -4568,8 +4590,8 @@
             ctx2.font = `bold ${shellLabelFontSize}px Outfit`;
             ctx2.textAlign = 'center'; ctx2.textBaseline = 'top';
             ctx2.shadowColor = 'rgba(0,0,0,0.9)'; ctx2.shadowBlur = 5;
-            ctx2.fillText(`SHELL (${shellT.toFixed(1)}m)`, shellMidSX, frBotSY + 10 * zoom);
-            ctx2.fillText(isPS ? '◀ PORT SHELL' : 'STARBOARD SHELL ▶', shellMidSX, frBotSY + (14 + shellLabelFontSize) * zoom);
+            ctx2.fillText(`SHELL (${shellT.toFixed(1)}m)`, shellMidSX, frBotSY + 14 * zoom);
+            ctx2.fillText(isPS ? '◀ PORT SHELL' : 'STARBOARD SHELL ▶', shellMidSX, frBotSY + (20 + shellLabelFontSize) * zoom);
             ctx2.shadowBlur = 0;
             ctx2.restore();
 
