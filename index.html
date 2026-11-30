@@ -3997,6 +3997,49 @@
         let panOffsetStart2D = { x: 0, y: 0 };
         let snapLines2D = [];
 
+        // ── CoG Center Snap Helper (snaps CoG to bulk center / axis when nearby) ──
+        function snapCoGToBulk(wx, wz, LInfo, scaleVal) {
+            snapLines2D = [];
+            if (!isSnapEnabled || cargosData.length === 0) return { x: wx, z: wz };
+            // LInfo 인수가 누락된 경우 getLayout()으로 보완
+            if (typeof LInfo === 'number' && scaleVal === undefined) {
+                scaleVal = LInfo;
+                LInfo = getLayout();
+            }
+            const snapThr = Math.max(0.5, 25 / (scaleVal || 20));
+            const targets = [];
+
+            const lockedC = state.cogLockBBK
+                ? cargosData.find(c => String(c.id) === String(state.cogLockBBK))
+                : null;
+            if (lockedC) {
+                // 잠긴 화물의 중심
+                targets.push({ x: lockedC.x, z: lockedC.z });
+            } else {
+                // 각 화물 중심
+                cargosData.forEach(c => targets.push({ x: c.x, z: c.z }));
+                // 복수 화물: 전체 벌크 무게중심
+                if (LInfo && LInfo.cargos && LInfo.cargos.length > 1) {
+                    targets.push({ x: (LInfo.minX + LInfo.maxX) / 2, z: (LInfo.minZ + LInfo.maxZ) / 2 });
+                }
+            }
+
+            let bestX = wx, bestZ = wz;
+            let minDx = snapThr, minDz = snapThr;
+            let snappedX = false, snappedZ = false;
+
+            targets.forEach(t => {
+                const dx = Math.abs(wx - t.x);
+                const dz = Math.abs(wz - t.z);
+                if (dx < minDx) { minDx = dx; bestX = t.x; snappedX = true; }
+                if (dz < minDz) { minDz = dz; bestZ = t.z; snappedZ = true; }
+            });
+
+            if (snappedX) snapLines2D.push({ x1: bestX, z1: -50, x2: bestX, z2: 50 });
+            if (snappedZ) snapLines2D.push({ x1: -50, z1: bestZ, x2: 50, z2: bestZ });
+            return { x: bestX, z: bestZ };
+        }
+
         cv2.addEventListener('pointerdown', e => {
             if (state.view !== '2d' && state.view !== 'split') return;
 
@@ -4027,8 +4070,9 @@
 
                 if (state.isBBKLocked) {
                     // BBK is locked: anywhere on canvas (including on top of BBK) moves CoG only
-                    state.cogOffsetX = clickWorldX;
-                    state.cogOffsetZ = clickWorldZ;
+                    const snapped = snapCoGToBulk(clickWorldX, clickWorldZ, LInfo, scale);
+                    state.cogOffsetX = snapped.x;
+                    state.cogOffsetZ = snapped.z;
                     isDraggingCoG2D = true;
                     updateShellCogInfoText();
                     uiUpdate();
@@ -4050,8 +4094,9 @@
                 }
 
                 if (!hitCargo) {
-                    state.cogOffsetX = clickWorldX;
-                    state.cogOffsetZ = clickWorldZ;
+                    const snapped = snapCoGToBulk(clickWorldX, clickWorldZ, LInfo, scale);
+                    state.cogOffsetX = snapped.x;
+                    state.cogOffsetZ = snapped.z;
                     isDraggingCoG2D = true;
                     updateShellCogInfoText();
                     uiUpdate();
@@ -4142,8 +4187,12 @@
                 const { scale, ox, oy } = get2DParams(rect.width, rect.height, LInfo);
                 const mx = e.clientX - rect.left;
                 const my = e.clientY - rect.top;
-                state.cogOffsetX = (my - oy) / scale;
-                state.cogOffsetZ = -(mx - ox) / scale;
+                const rawX = (my - oy) / scale;
+                const rawZ = -(mx - ox) / scale;
+                // 스냅: CoG가 벌크 중심 / 각 화물 중심 근처에 오면 자동으로 정렬
+                const snapped = snapCoGToBulk(rawX, rawZ, LInfo, scale);
+                state.cogOffsetX = snapped.x;
+                state.cogOffsetZ = snapped.z;
                 updateShellCogInfoText();
                 uiUpdate();
                 return;
@@ -4442,6 +4491,26 @@
             });
 
             // 2D INDIVIDUAL CARGO BOUNDARY DISTANCES (Smart)
+            // FR 바닥색(state.frColor)의 보색 계산하여 벌크-FR 거리가 항상 선명하게 보이도록 함
+            const frBaseHex = state.frColor || '#b91c1c';
+            const getFrCompColor = (hex, shiftDeg = 180) => {
+                let c = (hex || '#b91c1c').replace('#', '');
+                if (c.length === 3) c = c.split('').map(ch => ch + ch).join('');
+                const num = parseInt(c, 16);
+                const r = ((num >> 16) & 255) / 255, g = ((num >> 8) & 255) / 255, b = (num & 255) / 255;
+                const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+                let h = 0;
+                if (mx !== mn) {
+                    const d = mx - mn;
+                    if (mx === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+                    else if (mx === g) h = ((b - r) / d + 2) * 60;
+                    else h = ((r - g) / d + 4) * 60;
+                }
+                return `hsl(${Math.round((h + shiftDeg) % 360)}, 95%, 66%)`;
+            };
+            const dimOkClr = getFrCompColor(frBaseHex, 180);
+            const dimWarnClr = getFrCompColor(frBaseHex, 140);
+
             const oLeftX = ox - (L.totalLen / 2) * scale;
             const oRightX = ox + (L.totalLen / 2) * scale;
             const oTopY = oy - (L.totalWid / 2) * scale;
@@ -4467,56 +4536,59 @@
                 // Left
                 let bestL = frL; let blockedL = false; let bIdxL = -1;
                 bMap.forEach((ob, oi) => { if (oi !== i && ob.right < mb.left && ob.bottom > mb.top && ob.top < mb.bottom) { if (ob.right > bestL) { bestL = ob.right; blockedL = true; bIdxL = oi; } } });
-                if (mb.left < frL - 0.01) drawDimArrow(oLeftX, cz, bxL, cz, Math.abs(mb.left - frL), '#ef4444');
-                else if (!blockedL) drawDimArrow(oLeftX, cz, bxL, cz, mb.left - frL, '#10b981');
+                if (mb.left < frL - 0.01) drawDimArrow(oLeftX, cz, bxL, cz, Math.abs(mb.left - frL), dimWarnClr);
+                else if (!blockedL) drawDimArrow(oLeftX, cz, bxL, cz, mb.left - frL, dimOkClr);
                 else if (blockedL) {
                     const oV = L.cargos[bIdxL].L * L.cargos[bIdxL].W * L.cargos[bIdxL].H; const mV = c.L * c.W * c.H;
-                    if (mV < oV || (Math.abs(mV - oV) < 0.01 && i < bIdxL)) drawDimArrow(ox + bestL * scale, cz, bxL, cz, mb.left - bestL, '#10b981');
+                    if (mV < oV || (Math.abs(mV - oV) < 0.01 && i < bIdxL)) drawDimArrow(ox + bestL * scale, cz, bxL, cz, mb.left - bestL, dimOkClr);
                 }
 
                 // Right
                 let bestR = frR; let blockedR = false; let bIdxR = -1;
                 bMap.forEach((ob, oi) => { if (oi !== i && ob.left > mb.right && ob.bottom > mb.top && ob.top < mb.bottom) { if (ob.left < bestR) { bestR = ob.left; blockedR = true; bIdxR = oi; } } });
-                if (mb.right > frR + 0.01) drawDimArrow(oRightX, cz, bxR, cz, mb.right - frR, '#ef4444');
-                else if (!blockedR) drawDimArrow(bxR, cz, oRightX, cz, frR - mb.right, '#10b981');
+                if (mb.right > frR + 0.01) drawDimArrow(oRightX, cz, bxR, cz, mb.right - frR, dimWarnClr);
+                else if (!blockedR) drawDimArrow(bxR, cz, oRightX, cz, frR - mb.right, dimOkClr);
                 else if (blockedR) {
                     const oV = L.cargos[bIdxR].L * L.cargos[bIdxR].W * L.cargos[bIdxR].H; const mV = c.L * c.W * c.H;
-                    if (mV < oV || (Math.abs(mV - oV) < 0.01 && i < bIdxR)) drawDimArrow(bxR, cz, ox + bestR * scale, cz, bestR - mb.right, '#10b981');
+                    if (mV < oV || (Math.abs(mV - oV) < 0.01 && i < bIdxR)) drawDimArrow(bxR, cz, ox + bestR * scale, cz, bestR - mb.right, dimOkClr);
                 }
 
                 // Top
                 let bestT = frT; let blockedT = false; let bIdxT = -1;
                 bMap.forEach((ob, oi) => { if (oi !== i && ob.bottom < mb.top && ob.right > mb.left && ob.left < mb.right) { if (ob.bottom > bestT) { bestT = ob.bottom; blockedT = true; bIdxT = oi; } } });
-                if (mb.top < frT - 0.01) drawDimArrow(cx, oTopY, cx, bzT, Math.abs(mb.top - frT), '#ef4444');
-                else if (!blockedT) drawDimArrow(cx, oTopY, cx, bzT, mb.top - frT, '#10b981');
+                if (mb.top < frT - 0.01) drawDimArrow(cx, oTopY, cx, bzT, Math.abs(mb.top - frT), dimWarnClr);
+                else if (!blockedT) drawDimArrow(cx, oTopY, cx, bzT, mb.top - frT, dimOkClr);
                 else if (blockedT) {
                     const oV = L.cargos[bIdxT].L * L.cargos[bIdxT].W * L.cargos[bIdxT].H; const mV = c.L * c.W * c.H;
-                    if (mV < oV || (Math.abs(mV - oV) < 0.01 && i < bIdxT)) drawDimArrow(cx, oy + bestT * scale, cx, bzT, mb.top - bestT, '#10b981');
+                    if (mV < oV || (Math.abs(mV - oV) < 0.01 && i < bIdxT)) drawDimArrow(cx, oy + bestT * scale, cx, bzT, mb.top - bestT, dimOkClr);
                 }
 
                 // Bottom
                 let bestB = frB; let blockedB = false; let bIdxB = -1;
                 bMap.forEach((ob, oi) => { if (oi !== i && ob.top > mb.bottom && ob.right > mb.left && ob.left < mb.right) { if (ob.top < bestB) { bestB = ob.top; blockedB = true; bIdxB = oi; } } });
-                if (mb.bottom > frB + 0.01) drawDimArrow(cx, oBtmY, cx, bzB, mb.bottom - frB, '#ef4444');
-                else if (!blockedB) drawDimArrow(cx, bzB, cx, oBtmY, frB - mb.bottom, '#10b981');
+                if (mb.bottom > frB + 0.01) drawDimArrow(cx, oBtmY, cx, bzB, mb.bottom - frB, dimWarnClr);
+                else if (!blockedB) drawDimArrow(cx, bzB, cx, oBtmY, frB - mb.bottom, dimOkClr);
                 else if (blockedB) {
                     const oV = L.cargos[bIdxB].L * L.cargos[bIdxB].W * L.cargos[bIdxB].H; const mV = c.L * c.W * c.H;
-                    if (mV < oV || (Math.abs(mV - oV) < 0.01 && i < bIdxB)) drawDimArrow(cx, bzB, cx, oy + bestB * scale, bestB - mb.bottom, '#10b981');
+                    if (mV < oV || (Math.abs(mV - oV) < 0.01 && i < bIdxB)) drawDimArrow(cx, bzB, cx, oy + bestB * scale, bestB - mb.bottom, dimOkClr);
                 }
             });
 
-            // Draw 2D Snap lines
+            // Draw 2D Snap lines (ctx2는 90° 회전 상태: worldX→screenX(가로), worldZ→screenY(세로))
             if (typeof snapLines2D !== 'undefined' && snapLines2D.length > 0) {
+                ctx2.save();
                 ctx2.strokeStyle = '#22d3ee';
                 ctx2.setLineDash([6, 4]);
                 ctx2.lineWidth = 1.5;
                 snapLines2D.forEach(line => {
+                    // 회전된 canvas에서: ox + worldX*scale = screenX, oy + worldZ*scale = screenY
                     ctx2.beginPath();
                     ctx2.moveTo(ox + line.x1 * scale, oy + line.z1 * scale);
                     ctx2.lineTo(ox + line.x2 * scale, oy + line.z2 * scale);
                     ctx2.stroke();
                 });
                 ctx2.setLineDash([]);
+                ctx2.restore();
             }
 
             // Draw Lashings in 2D
@@ -4799,11 +4871,181 @@
             ctx2.fillStyle = pal.cog;
             ctx2.fillText(cogTag, cogSX + r * 1.6, cogSY - r * 0.7);
             ctx2.restore();
-        }
+
+            // =====================================================================
+            // ① CoG ↔ 벌크(BBK) 경계 4방향 거리 표시
+            // =====================================================================
+            // 좌표계: PORT(PS) = +Z = maxZ, STBD(SB) = -Z = minZ
+            // worldZ → screenX = ox - worldZ*scale
+            //   +Z(PORT) → 작은 screenX (화면 왼쪽)
+            //   -Z(STBD) → 큰  screenX (화면 오른쪽)
+            // drawLabelBadgeV: 세로 치수선용 레이블 (회전된 배지)
+            const drawLabelBadgeV = (text, x, y, clr) => {
+                ctx2.font = `bold ${dimFontSize}px 'JetBrains Mono', monospace`;
+                const tw = ctx2.measureText(text).width;
+                const padX = 5 * zoom, padY = 3 * zoom;
+                const boxH = dimFontSize + padY * 2;
+                ctx2.save();
+                ctx2.translate(x, y);
+                ctx2.rotate(-Math.PI / 2);
+                ctx2.fillStyle = 'rgba(3,7,18,0.88)';
+                ctx2.strokeStyle = clr;
+                ctx2.lineWidth = 1;
+                ctx2.beginPath();
+                if (ctx2.roundRect) ctx2.roundRect(-tw / 2 - padX, -boxH / 2, tw + padX * 2, boxH, 4 * zoom);
+                else ctx2.rect(-tw / 2 - padX, -boxH / 2, tw + padX * 2, boxH);
+                ctx2.fill(); ctx2.stroke();
+                ctx2.fillStyle = clr;
+                ctx2.textAlign = 'center'; ctx2.textBaseline = 'middle';
+                ctx2.fillText(text, 0, 0);
+                ctx2.restore();
+            };
+
+            if (L.cargos.length > 0) {
+                // 대상 화물(LOCK BBK 또는 CoG가 속한 화물)이 있으면 그 화물의 상하좌우 경계 사용, 없으면 전체 벌크 경계 사용
+                const targetCargo = lockedCargo || refCargo;
+                let tMinX = L.minX, tMaxX = L.maxX, tMinZ = L.minZ, tMaxZ = L.maxZ;
+                if (targetCargo) {
+                    const tcL = L.orient === 'along' ? targetCargo.L : targetCargo.W;
+                    const tcW = L.orient === 'along' ? targetCargo.W : targetCargo.L;
+                    tMinX = targetCargo.x - tcL / 2;
+                    tMaxX = targetCargo.x + tcL / 2;
+                    tMinZ = targetCargo.z - tcW / 2;
+                    tMaxZ = targetCargo.z + tcW / 2;
+                }
+
+                // 벌크 bounding box → screen coords
+                // PORT(PS) = +Z = tMaxZ → screenX = ox - tMaxZ*scale (왼쪽)
+                // STBD(SB) = -Z = tMinZ → screenX = ox - tMinZ*scale (오른쪽)
+                const bulkFwdSY  = oy + tMinX * scale;   // forward edge (screen Y 작은값)
+                const bulkAftSY  = oy + tMaxX * scale;   // aft edge     (screen Y 큰값)
+                const bulkPS_SX  = ox - tMaxZ * scale;   // PORT  = +Z = tMaxZ
+                const bulkSB_SX  = ox - tMinZ * scale;   // STBD  = -Z = tMinZ
+
+                // 보색 팔레트 – 화물 색상과 대비되며 서로 겹치지 않는 4색
+                const hBase = (() => {
+                    let c2 = (refHex || '#ec4899').replace('#', '');
+                    if (c2.length === 3) c2 = c2.split('').map(ch => ch + ch).join('');
+                    const num = parseInt(c2, 16);
+                    const rr = ((num >> 16) & 255) / 255, gg = ((num >> 8) & 255) / 255, bb2 = (num & 255) / 255;
+                    const max2 = Math.max(rr, gg, bb2), min2 = Math.min(rr, gg, bb2);
+                    if (max2 === min2) return 0;
+                    const d2 = max2 - min2;
+                    if (max2 === rr) return ((gg - bb2) / d2 + (gg < bb2 ? 6 : 0)) * 60;
+                    if (max2 === gg) return ((bb2 - rr) / d2 + 2) * 60;
+                    return ((rr - gg) / d2 + 4) * 60;
+                })();
+
+                const palCogBulk = {
+                    fwd:  `hsl(${Math.round((hBase + 60)  % 360)}, 100%, 66%)`,
+                    aft:  `hsl(${Math.round((hBase + 160) % 360)}, 100%, 66%)`,
+                    ps:   `hsl(${Math.round((hBase + 270) % 360)}, 100%, 68%)`,
+                    sb:   `hsl(${Math.round((hBase + 110) % 360)}, 100%, 66%)`,
+                    extFwd: `hsla(${Math.round((hBase + 60)  % 360)}, 100%, 66%, 0.55)`,
+                    extAft: `hsla(${Math.round((hBase + 160) % 360)}, 100%, 66%, 0.55)`,
+                    extPS:  `hsla(${Math.round((hBase + 270) % 360)}, 100%, 68%, 0.55)`,
+                    extSB:  `hsla(${Math.round((hBase + 110) % 360)}, 100%, 66%, 0.55)`,
+                };
+
+                const drawVArrowHead = (x, y, dir, clr) => {
+                    const sz = Math.max(5, 7 * zoom);
+                    ctx2.fillStyle = clr;
+                    ctx2.beginPath();
+                    ctx2.moveTo(x, y);
+                    ctx2.lineTo(x - sz * 0.55, y + dir * sz);
+                    ctx2.lineTo(x + sz * 0.55, y + dir * sz);
+                    ctx2.closePath();
+                    ctx2.fill();
+                };
+
+                // Shell 반대쪽으로 세로선(FWD/AFT)을 오프셋하여 OUTER/INNER와 겹침 방지
+                const vLineX = isPS ? (cogSX + 52 * zoom) : (cogSX - 52 * zoom);
+                const vBadgeX = isPS ? (vLineX + 12 * zoom) : (vLineX - 12 * zoom);
+
+                // --- ① FWD (상): CoG → 벌크 전방 경계 ---
+                const fwdDist = Math.abs(cogX - tMinX);
+                if (fwdDist > 0.01 && bulkFwdSY < cogSY) {
+                    ctx2.save();
+                    ctx2.strokeStyle = palCogBulk.extFwd; ctx2.lineWidth = 1; ctx2.setLineDash([3, 3]);
+                    ctx2.beginPath(); ctx2.moveTo(cogSX, cogSY); ctx2.lineTo(vLineX, cogSY); ctx2.stroke();
+                    ctx2.beginPath(); ctx2.moveTo(cogSX, bulkFwdSY); ctx2.lineTo(vLineX, bulkFwdSY); ctx2.stroke();
+                    ctx2.strokeStyle = 'rgba(3,7,18,0.85)'; ctx2.lineWidth = 4; ctx2.setLineDash([]);
+                    ctx2.beginPath(); ctx2.moveTo(vLineX, cogSY); ctx2.lineTo(vLineX, bulkFwdSY); ctx2.stroke();
+                    ctx2.strokeStyle = palCogBulk.fwd; ctx2.lineWidth = 2;
+                    ctx2.beginPath(); ctx2.moveTo(vLineX, cogSY); ctx2.lineTo(vLineX, bulkFwdSY); ctx2.stroke();
+                    drawVArrowHead(vLineX, bulkFwdSY, -1, palCogBulk.fwd);
+                    drawVArrowHead(vLineX, cogSY, 1, palCogBulk.fwd);
+                    drawLabelBadgeV(`FWD ${fwdDist.toFixed(2)}m`, vBadgeX, (cogSY + bulkFwdSY) / 2, palCogBulk.fwd);
+                    ctx2.restore();
+                }
+
+                // --- ② AFT (하): CoG → 벌크 후방 경계 ---
+                const aftDist = Math.abs(tMaxX - cogX);
+                if (aftDist > 0.01 && bulkAftSY > cogSY) {
+                    ctx2.save();
+                    ctx2.strokeStyle = palCogBulk.extAft; ctx2.lineWidth = 1; ctx2.setLineDash([3, 3]);
+                    ctx2.beginPath(); ctx2.moveTo(cogSX, cogSY); ctx2.lineTo(vLineX, cogSY); ctx2.stroke();
+                    ctx2.beginPath(); ctx2.moveTo(cogSX, bulkAftSY); ctx2.lineTo(vLineX, bulkAftSY); ctx2.stroke();
+                    ctx2.strokeStyle = 'rgba(3,7,18,0.85)'; ctx2.lineWidth = 4; ctx2.setLineDash([]);
+                    ctx2.beginPath(); ctx2.moveTo(vLineX, cogSY); ctx2.lineTo(vLineX, bulkAftSY); ctx2.stroke();
+                    ctx2.strokeStyle = palCogBulk.aft; ctx2.lineWidth = 2;
+                    ctx2.beginPath(); ctx2.moveTo(vLineX, cogSY); ctx2.lineTo(vLineX, bulkAftSY); ctx2.stroke();
+                    drawVArrowHead(vLineX, bulkAftSY, 1, palCogBulk.aft);
+                    drawVArrowHead(vLineX, cogSY, -1, palCogBulk.aft);
+                    drawLabelBadgeV(`AFT ${aftDist.toFixed(2)}m`, vBadgeX, (cogSY + bulkAftSY) / 2, palCogBulk.aft);
+                    ctx2.restore();
+                }
+
+                // --- ③ PORT (좌): CoG → 벌크 Port 경계 (INNER 아래쪽 오프셋으로 겹침 방지) ---
+                const psDist = Math.abs(cogZ - tMaxZ);
+                if (psDist > 0.01) {
+                    const dirPS  = bulkPS_SX > cogSX ? 1 : -1;
+                    const lineY  = cogSY + 84 * zoom;
+                    ctx2.save();
+                    ctx2.strokeStyle = palCogBulk.extPS; ctx2.lineWidth = 1; ctx2.setLineDash([3, 3]);
+                    ctx2.beginPath(); ctx2.moveTo(cogSX, cogSY); ctx2.lineTo(cogSX, lineY + 4 * zoom); ctx2.stroke();
+                    ctx2.beginPath(); ctx2.moveTo(bulkPS_SX, cogSY); ctx2.lineTo(bulkPS_SX, lineY + 4 * zoom); ctx2.stroke();
+                    ctx2.strokeStyle = 'rgba(3,7,18,0.85)'; ctx2.lineWidth = 4; ctx2.setLineDash([]);
+                    ctx2.beginPath(); ctx2.moveTo(cogSX, lineY); ctx2.lineTo(bulkPS_SX, lineY); ctx2.stroke();
+                    ctx2.strokeStyle = palCogBulk.ps; ctx2.lineWidth = 2;
+                    ctx2.beginPath(); ctx2.moveTo(cogSX, lineY); ctx2.lineTo(bulkPS_SX, lineY); ctx2.stroke();
+                    drawHArrowHead(bulkPS_SX, lineY, -dirPS, palCogBulk.ps);
+                    drawHArrowHead(cogSX, lineY, dirPS, palCogBulk.ps);
+                    drawLabelBadge(`PS ${psDist.toFixed(2)}m`, (cogSX + bulkPS_SX) / 2, lineY + 7 * zoom, palCogBulk.ps, 'top');
+                    ctx2.restore();
+                }
+
+                // --- ④ STBD (우): CoG → 벌크 Starboard 경계 (OUTER 위쪽 오프셋으로 겹침 방지) ---
+                const sbDist = Math.abs(tMinZ - cogZ);
+                if (sbDist > 0.01) {
+                    const dirSB  = bulkSB_SX > cogSX ? 1 : -1;
+                    const lineY2 = cogSY - 48 * zoom;
+                    ctx2.save();
+                    ctx2.strokeStyle = palCogBulk.extSB; ctx2.lineWidth = 1; ctx2.setLineDash([3, 3]);
+                    ctx2.beginPath(); ctx2.moveTo(cogSX, cogSY); ctx2.lineTo(cogSX, lineY2 - 4 * zoom); ctx2.stroke();
+                    ctx2.beginPath(); ctx2.moveTo(bulkSB_SX, cogSY); ctx2.lineTo(bulkSB_SX, lineY2 - 4 * zoom); ctx2.stroke();
+                    ctx2.strokeStyle = 'rgba(3,7,18,0.85)'; ctx2.lineWidth = 4; ctx2.setLineDash([]);
+                    ctx2.beginPath(); ctx2.moveTo(cogSX, lineY2); ctx2.lineTo(bulkSB_SX, lineY2); ctx2.stroke();
+                    ctx2.strokeStyle = palCogBulk.sb; ctx2.lineWidth = 2;
+                    ctx2.beginPath(); ctx2.moveTo(cogSX, lineY2); ctx2.lineTo(bulkSB_SX, lineY2); ctx2.stroke();
+                    drawHArrowHead(bulkSB_SX, lineY2, -dirSB, palCogBulk.sb);
+                    drawHArrowHead(cogSX, lineY2, dirSB, palCogBulk.sb);
+                    drawLabelBadge(`SB ${sbDist.toFixed(2)}m`, (cogSX + bulkSB_SX) / 2, lineY2 - 7 * zoom, palCogBulk.sb, 'bottom');
+                    ctx2.restore();
+                }
+            }
+
+        } // end draw2D
 
         function drawDimArrow(x1, y1, x2, y2, val, clr = '#10b981') {
             if (Math.abs(val) <= 0.01) return;
-            ctx2.strokeStyle = clr; ctx2.lineWidth = 1.5; ctx2.fillStyle = clr;
+            ctx2.save();
+            // Dark backing stroke for high contrast over any FR bed color
+            ctx2.strokeStyle = 'rgba(3, 7, 18, 0.72)';
+            ctx2.lineWidth = 3.5;
+            ctx2.beginPath(); ctx2.moveTo(x1, y1); ctx2.lineTo(x2, y2); ctx2.stroke();
+
+            ctx2.strokeStyle = clr; ctx2.lineWidth = 1.8; ctx2.fillStyle = clr;
             ctx2.beginPath(); ctx2.moveTo(x1, y1); ctx2.lineTo(x2, y2); ctx2.stroke();
 
             const angle = Math.atan2(y2 - y1, x2 - x1);
@@ -4811,30 +5053,42 @@
                 ctx2.beginPath(); ctx2.moveTo(p[0], p[1]);
                 ctx2.lineTo(p[0] + 8 * Math.cos(p[2] - 0.5), p[1] + 8 * Math.sin(p[2] - 0.5));
                 ctx2.lineTo(p[0] + 8 * Math.cos(p[2] + 0.5), p[1] + 8 * Math.sin(p[2] + 0.5));
+                ctx2.closePath();
                 ctx2.fill();
             });
+            ctx2.restore();
 
             const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
             ctx2.save();
 
             const isVisuallyVertical = Math.abs(x1 - x2) > Math.abs(y1 - y2);
+            const zoom = state.zoom2D || 1.0;
 
             if (isVisuallyVertical) {
-                // Arrow is vertical on screen. Text placed to the RIGHT.
-                // Move visually RIGHT -> translate Y by negative value (my - 20).
-                ctx2.translate(mx, my - 20);
+                ctx2.translate(mx, my - 18 * zoom);
             } else {
-                // Arrow is horizontal on screen. Text placed ABOVE.
-                // Move visually UP -> translate X by negative value (mx - 15).
-                ctx2.translate(mx - 15, my);
+                ctx2.translate(mx - 15 * zoom, my);
             }
 
             ctx2.rotate(-Math.PI / 2);
-            const dimFontSize = Math.max(8, Math.min(48, Math.round(12 * (state.zoom2D || 1.0))));
-            ctx2.fillStyle = clr; ctx2.font = `bold ${dimFontSize}px 'JetBrains Mono', monospace`;
+            const dimFontSize = Math.max(9, Math.min(48, Math.round(12 * zoom)));
+            const labelTxt = `${val.toFixed(2)}m`;
+            ctx2.font = `bold ${dimFontSize}px 'JetBrains Mono', monospace`;
+            const tw = ctx2.measureText(labelTxt).width;
+            const padX = 5 * zoom, padY = 2.5 * zoom;
+            const boxH = dimFontSize + padY * 2;
+            ctx2.fillStyle = 'rgba(3, 7, 18, 0.85)';
+            ctx2.strokeStyle = clr;
+            ctx2.lineWidth = 1;
+            ctx2.beginPath();
+            if (ctx2.roundRect) ctx2.roundRect(-tw / 2 - padX, -boxH / 2, tw + padX * 2, boxH, 3.5 * zoom);
+            else ctx2.rect(-tw / 2 - padX, -boxH / 2, tw + padX * 2, boxH);
+            ctx2.fill();
+            ctx2.stroke();
+
+            ctx2.fillStyle = clr;
             ctx2.textAlign = 'center'; ctx2.textBaseline = 'middle';
-            ctx2.shadowColor = 'rgba(0,0,0,0.8)'; ctx2.shadowBlur = 4;
-            ctx2.fillText(`${val.toFixed(2)}m`, 0, 0);
+            ctx2.fillText(labelTxt, 0, 0);
             ctx2.restore();
         }
 
